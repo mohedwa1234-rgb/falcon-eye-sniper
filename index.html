@@ -1204,7 +1204,7 @@ function updateRangefinder(aim) {
 function updateHud() {
   scoreVal.textContent = score;
   hitsVal.textContent = teamTotal(myTeam) + "/" + targetSoldiers;
-  oppVal.textContent = teamTotal(enemyTeam()) + "/" + (5 * teamSize[myTeam]);
+  oppVal.textContent = teamTotal(enemyTeam()) + "/25";
   timerVal.textContent = Math.ceil(timeLeft);
   timerBox.classList.toggle("low", timeLeft <= 10);
   ammoVal.textContent = "▮".repeat(ammo) + "▯".repeat(MAG_SIZE - ammo);
@@ -1344,7 +1344,7 @@ function startRound(seed, waiting, opts) {
   if (opts) {
     myTeam = opts.team || myTeam;
     teamSize = opts.sizes || teamSize;
-    targetSoldiers = 5 * teamSize[enemyTeam()];
+    targetSoldiers = 25;
   } else if (mode === "solo") { targetSoldiers = TOTAL_SOLDIERS; }
   oppRematch = false; myRematch = false;
   clearTimeout(finishWaitTimer);
@@ -1440,7 +1440,7 @@ function showEnd(title, rank, note) {
   $("endTitle").textContent = title;
   $("rankLine").textContent = rank;
   $("finalHits").textContent = teamTotal(myTeam) + "/" + targetSoldiers;
-  $("finalOpp").textContent = teamTotal(enemyTeam()) + "/" + (5 * teamSize[myTeam]);
+  $("finalOpp").textContent = teamTotal(enemyTeam()) + "/25";
   $("oppStat").style.display = mode === "solo" ? "none" : "block";
   $("finalScore").textContent = score;
   $("finalAcc").textContent = acc + "%";
@@ -1631,8 +1631,8 @@ function handleNetMsg(msg) {
     oppHits = teamTotal(enemyTeam());
     updateHud();
     if (msg.team === enemyTeam())
-      toast("الفريق الثاني أصاب جندياً! (" + oppHits + "/" + (5 * teamSize[myTeam]) + ")");
-    if (state === "playing" && teamTotal(enemyTeam()) >= 5 * teamSize[myTeam]) {
+      toast("الفريق الثاني أصاب جندياً! (" + oppHits + "/25)");
+    if (state === "playing" && teamTotal(enemyTeam()) >= 25) {
       myFinish = { hits, reason: "time" };
       endWithBullet("خسرت", "الفريق الثاني اصطاد جنود فريقك كلهم");
     }

@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>عين الصقر — قنّاص المسافة</title>
+<style>
+  :root{
+    --ink:#101410;
+    --panel:rgba(16,20,16,.88);
+    --panel-soft:rgba(16,20,16,.72);
+    --sand:#e8dcc0;
+    --olive:#7a8b4f;
+    --olive-dark:#55663a;
+    --amber:#e0a458;
+    --red:#c0392b;
+    --line:rgba(232,220,192,.35);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b0e0a;
+    font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:var(--sand);
+    overscroll-behavior:none}
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #video{display:none}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;top:0;right:0;left:0;display:none;
+    justify-content:space-between;align-items:flex-start;gap:8px;
+    padding:calc(10px + env(safe-area-inset-top)) 12px 0;pointer-events:none;z-index:5}
+  .hud-box{background:var(--panel-soft);border:1px solid var(--line);border-radius:14px;
+    padding:6px 14px;text-align:center;min-width:76px}
+  .hud-box .label{font-size:11px;opacity:.75;letter-spacing:.5px}
+  .hud-box .value{font-size:22px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+  #timerBox.low .value{color:#ff7b6b}
+  #ammoBox .value{letter-spacing:2px;font-size:18px;padding-top:3px}
+
+  #rangefinder{position:fixed;top:calc(86px + env(safe-area-inset-top));right:50%;
+    transform:translateX(50%);background:var(--panel-soft);border:1px solid var(--line);
+    border-radius:999px;padding:4px 16px;font-size:14px;font-weight:700;display:none;z-index:5;
+    pointer-events:none;font-variant-numeric:tabular-nums}
+
+  #toast{position:fixed;top:22%;right:50%;transform:translateX(50%);z-index:6;
+    font-size:26px;font-weight:900;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.8);
+    opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;white-space:nowrap}
+  #toast.show{opacity:1}
+
+  /* ---------- Controls ---------- */
+  #controls{position:fixed;bottom:0;right:0;left:0;display:none;z-index:5;
+    padding:0 14px calc(16px + env(safe-area-inset-bottom));
+    justify-content:space-between;align-items:flex-end;gap:10px}
+  .ctl-col{display:flex;flex-direction:column;gap:10px;align-items:center}
+  button{font-family:inherit;cursor:pointer;border:1px solid var(--line);
+    background:var(--panel);color:var(--sand);border-radius:16px;
+    font-weight:800;user-select:none;-webkit-user-select:none;touch-action:none}
+  button:active{transform:scale(.96)}
+  .btn-small{min-width:92px;padding:14px 10px;font-size:16px}
+  .btn-small .sub{display:block;font-size:11px;font-weight:600;opacity:.7;margin-top:2px}
+  #zoomBtn{background:var(--olive-dark)}
+  #breathBtn{position:relative;overflow:hidden}
+  #breathFill{position:absolute;bottom:0;right:0;height:5px;background:var(--amber);width:100%}
+  #fireBtn{width:112px;height:112px;border-radius:50%;font-size:21px;line-height:1.25;
+    background:var(--red);border:3px solid rgba(255,255,255,.55);color:#fff;
+    box-shadow:0 6px 22px rgba(0,0,0,.55)}
+  #fireBtn:disabled{opacity:.45}
+  #reloadBtn.needs{background:var(--amber);color:#241a08}
+
+  /* ---------- Screens ---------- */
+  .screen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    background:rgba(8,10,8,.72);padding:20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:24px;
+    max-width:440px;width:100%;padding:30px 26px;text-align:center;
+    box-shadow:0 18px 50px rgba(0,0,0,.6);max-height:92vh;overflow-y:auto}
+  .card h1{margin:0 0 4px;font-size:40px;font-weight:900;letter-spacing:.5px}
+  .card h2{margin:0 0 14px;font-size:30px;font-weight:900}
+  .card .tag{color:var(--amber);font-weight:700;margin:0 0 18px;font-size:16px}
+  .card p{line-height:1.9;font-size:16px;margin:0 0 12px}
+  .rules{text-align:right;background:rgba(255,255,255,.05);border-radius:16px;
+    padding:14px 18px;margin:0 0 20px;line-height:2;font-size:15px}
+  .rules b{color:var(--amber)}
+  .btn-main{display:block;width:100%;padding:17px;font-size:19px;border-radius:16px;
+    background:var(--olive);border-color:transparent;color:#fff;margin-bottom:12px}
+  .btn-ghost{display:block;width:100%;padding:15px;font-size:17px;border-radius:16px}
+  .note{font-size:13px;opacity:.75;line-height:1.8;margin-top:14px}
+  .stats{display:flex;justify-content:space-around;gap:8px;margin:18px 0 22px}
+  .stat .num{font-size:32px;font-weight:900;color:var(--amber);font-variant-numeric:tabular-nums}
+  .stat .cap{font-size:12px;opacity:.75;margin-top:2px}
+  #endScreen{display:none}
+  #camMsg{color:#ffb59d;font-size:14px;min-height:22px;margin:0 0 8px}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+<video id="video" playsinline muted autoplay></video>
+
+<div id="hud">
+  <div class="hud-box"><div class="label">النقاط</div><div class="value" id="scoreVal">0</div></div>
+  <div class="hud-box" id="timerBox"><div class="label">الوقت</div><div class="value" id="timerVal">60</div></div>
+  <div class="hud-box" id="ammoBox"><div class="label">الذخيرة</div><div class="value" id="ammoVal"></div></div>
+</div>
+
+<div id="rangefinder"></div>
+<div id="toast"></div>
+
+<div id="controls">
+  <div class="ctl-col">
+    <button class="btn-small" id="zoomBtn">🔭 تقريب<span class="sub" id="zoomVal">1x</span></button>
+    <button class="btn-small" id="breathBtn">😮‍💨 احبس نفسك<span class="sub">اضغط مطوّلاً</span><span id="breathFill"></span></button>
+  </div>
+  <button id="fireBtn">إطلاق<br>نار</button>
+  <div class="ctl-col">
+    <button class="btn-small" id="reloadBtn">🔄 تعبئة<span class="sub">5 طلقات</span></button>
+  </div>
+</div>
+
+<div class="screen" id="startScreen">
+  <div class="card">
+    <h1>عين الصقر</h1>
+    <p class="tag">قنّاص المسافة — نموذج أولي</p>
+    <div class="rules">
+      🎯 اسحب بإصبعك لتحريك التصويب، والأهداف البعيدة صغيرة فقرّب بالسكوب.<br>
+      🔭 زر <b>تقريب</b> يبدّل 1x ‏/ 2x ‏/ 4x ‏/ 8x، وكل ما زاد التقريب زاد اهتزاز يدك.<br>
+      😮‍💨 اضغط <b>احبس نفسك</b> مطوّلاً لتثبيت التصويب لحظة الإطلاق.<br>
+      💥 الإصابة من مسافة أبعد نقاطها أكثر، وإصابة الرأس ضعف النقاط.<br>
+      ⏱️ عندك <b>60 ثانية</b> و5 طلقات بكل تعبئة.
+    </div>
+    <p id="camMsg"></p>
+    <button class="btn-main" id="startCamBtn">📷 ابدأ بالكاميرا</button>
+    <button class="btn-ghost" id="startNoCamBtn">ابدأ بدون كاميرا</button>
+    <p class="note">الكاميرا اختيارية وتُستخدم كخلفية فقط على جهازك، ولا تُحفظ أو تُرسل أي صورة.</p>
+  </div>
+</div>
+
+<div class="screen" id="endScreen">
+  <div class="card">
+    <h2>انتهت الجولة</h2>
+    <p class="tag" id="rankLine"></p>
+    <div class="stats">
+      <div class="stat"><div class="num" id="finalScore">0</div><div class="cap">النقاط</div></div>
+      <div class="stat"><div class="num" id="finalHits">0</div><div class="cap">إصابات</div></div>
+      <div class="stat"><div class="num" id="finalAcc">0%</div><div class="cap">الدقة</div></div>
+    </div>
+    <button class="btn-main" id="againBtn">العب مرة ثانية</button>
+    <button class="btn-ghost" id="menuBtn">القائمة الرئيسية</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   عين الصقر — قنّاص المسافة (نموذج أولي)
+   لعبة أصلية بالكامل: كل الرسوم والأصوات مولّدة بالكود.
+   ============================================================ */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const video = document.getElementById("video");
+
+const $ = id => document.getElementById(id);
+const hud = $("hud"), controls = $("controls"), toastEl = $("toast");
+const scoreVal = $("scoreVal"), timerVal = $("timerVal"), timerBox = $("timerBox");
+const ammoVal = $("ammoVal"), zoomVal = $("zoomVal"), rangefinder = $("rangefinder");
+const fireBtn = $("fireBtn"), reloadBtn = $("reloadBtn"), breathFill = $("breathFill");
+
+/* ---------- العالم والحالة ---------- */
+const WORLD_W = 2600, WORLD_H = 1500;
+const ZOOMS = [1, 2, 4, 8];
+const ROUND_TIME = 60, MAG_SIZE = 5;
+
+let W = 0, H = 0, DPR = 1;
+let playing = false, useCamera = false, camStream = null;
+let camX = WORLD_W / 2, camY = 760;          // مركز النظر في العالم
+let zoomIdx = 0;
+let score = 0, hits = 0, shots = 0, ammo = MAG_SIZE;
+let timeLeft = ROUND_TIME, lastTs = 0;
+let targets = [];
+let reloading = false, boltUntil = 0;
+let breathHeld = false, breath = 100, breathLocked = false;
+let flashUntil = 0, tracer = null, shakeUntil = 0, hitMarkUntil = 0;
+let toastTimer = null;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+const zoom = () => ZOOMS[zoomIdx];
+const scale = () => (W / 1050) * zoom();      // بكسل شاشة لكل وحدة عالم
+const w2sx = x => (x - camX) * scale() + W / 2;
+const w2sy = y => (y - camY) * scale() + H / 2;
+const s2wx = px => (px - W / 2) / scale() + camX;
+const s2wy = py => (py - H / 2) / scale() + camY;
+
+/* اهتزاز اليد: يزيد مع التقريب، وينخفض عند حبس النفس */
+function swayOffset(t) {
+  const amp = (2 + zoom() * 2.4) * (breathHeld && !breathLocked ? 0.12 : 1);
+  return {
+    x: Math.sin(t * 0.0016) * amp + Math.sin(t * 0.0043) * amp * 0.35,
+    y: Math.cos(t * 0.0013) * amp * 0.8 + Math.sin(t * 0.0037) * amp * 0.3
+  };
+}
+
+/* ---------- الصوت (WebAudio، بدون ملفات) ---------- */
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+function noiseBurst(dur, freq, gainVal, type) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const filter = audioCtx.createBiquadFilter(); filter.type = type || "lowpass"; filter.frequency.value = freq;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(gainVal, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  src.start(t);
+}
+function tone(freq, dur, gainVal, delay) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime + (delay || 0);
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = "sine"; osc.frequency.value = freq;
+  gain.gain.setValueAtTime(gainVal, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + dur + 0.02);
+}
+const sndShot = () => { noiseBurst(0.28, 900, 0.9); noiseBurst(0.08, 4000, 0.35, "highpass"); };
+const sndHit = head => { tone(head ? 1560 : 1040, 0.16, 0.22); tone(head ? 2090 : 1560, 0.22, 0.16, 0.07); };
+const sndReload = () => { noiseBurst(0.05, 2500, 0.25, "bandpass"); noiseBurst(0.05, 1800, 0.3, "bandpass"); setTimeout(() => noiseBurst(0.06, 3000, 0.35, "bandpass"), 650); };
+const sndClick = () => noiseBurst(0.04, 3000, 0.2, "bandpass");
+const sndEmpty = () => tone(220, 0.09, 0.15);
+
+/* ---------- الأهداف ---------- */
+function spawnTarget() {
+  const dist = Math.round(80 + Math.random() * 320);          // 80–400 متر
+  const h = 9500 / dist;                                      // الحجم يصغر مع المسافة
+  return {
+    x: 180 + Math.random() * (WORLD_W - 360),
+    y: 620 + Math.random() * 430,
+    dist, h,
+    vx: (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 30) * (160 / dist),
+    phase: Math.random() * Math.PI * 2,
+    hideCycle: 3.5 + Math.random() * 4,                       // دورة اختباء/ظهور
+    born: performance.now() / 1000,
+    glintAt: performance.now() / 1000 + 1 + Math.random() * 4
+  };
+}
+/* نسبة الظهور: 1 ظاهر كاملاً، تنخفض عند الاختباء خلف الغطاء */
+function exposure(tg, now) {
+  const cyc = (now - tg.born) % tg.hideCycle;
+  const up = tg.hideCycle * 0.55;
+  if (cyc < up - 0.4) return 1;
+  if (cyc < up) return 1 - (cyc - (up - 0.4)) / 0.4 * 0.72;
+  if (cyc < tg.hideCycle - 0.4) return 0.28;
+  return 0.28 + (cyc - (tg.hideCycle - 0.4)) / 0.4 * 0.72;
+}
+
+/* ---------- رسم الخلفية ---------- */
+function drawScene(now) {
+  if (useCamera && video.readyState >= 2 && video.videoWidth > 0) {
+    // صورة الكاميرا مكبّرة حسب التقريب، مع إزاحة بسيطة مع تحريك النظر
+    const z = zoom();
+    const cover = Math.max(W / video.videoWidth, H / video.videoHeight) * z;
+    const dw = video.videoWidth * cover, dh = video.videoHeight * cover;
+    const panX = (WORLD_W / 2 - camX) * 0.12 * z;
+    const panY = (760 - camY) * 0.12 * z;
+    ctx.drawImage(video, (W - dw) / 2 + panX, (H - dh) / 2 + panY, dw, dh);
+    ctx.fillStyle = "rgba(20,26,18,0.12)";
+    ctx.fillRect(0, 0, W, H);
+    return;
+  }
+  // خلفية مرسومة بالكامل: سماء وجبال ومبانٍ وأرض، بطبقات تتحرك مع النظر
+  const horizon = w2sy(980);
+  const sky = ctx.createLinearGradient(0, 0, 0, Math.max(horizon, 1));
+  sky.addColorStop(0, "#a8c4d8"); sky.addColorStop(0.7, "#d9d9c2"); sky.addColorStop(1, "#e8dcc0");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+  // الشمس
+  const sunX = W * 0.78 - (camX - WORLD_W / 2) * 0.02 * zoom();
+  const sunY = H * 0.16 - (camY - 760) * 0.02 * zoom();
+  ctx.fillStyle = "rgba(255,236,190,0.95)";
+  ctx.beginPath(); ctx.arc(sunX, sunY, 34, 0, Math.PI * 2); ctx.fill();
+
+  drawRidge(0.10, 900, 130, "#8fa3a8", 7);
+  drawRidge(0.22, 950, 95, "#77875f", 11);
+
+  // مبانٍ بعيدة
+  ctx.fillStyle = "#6d6a5c";
+  for (let i = 0; i < 26; i++) {
+    const bx = i * 170 + ((i * 73) % 60);
+    const bh = 90 + ((i * 137) % 150);
+    const sx = (bx - camX * 0.45 - WORLD_W * 0.275) * scale() + W / 2;
+    const sw = 110 * scale();
+    if (sx + sw < 0 || sx > W) continue;
+    ctx.fillRect(sx, horizon - bh * scale(), sw, bh * scale());
+    ctx.fillStyle = "rgba(240,230,200,0.5)";
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++)
+      ctx.fillRect(sx + (14 + c * 32) * scale(), horizon - (bh - 22 - r * 34) * scale(), 13 * scale(), 17 * scale());
+    ctx.fillStyle = "#6d6a5c";
+  }
+
+  // الأرض
+  const gnd = ctx.createLinearGradient(0, horizon, 0, H);
+  gnd.addColorStop(0, "#9a8f66"); gnd.addColorStop(1, "#6f6547");
+  ctx.fillStyle = gnd; ctx.fillRect(0, horizon, W, H - horizon);
+  ctx.strokeStyle = "rgba(60,52,34,0.35)"; ctx.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    const gy = horizon + Math.pow(i / 14, 1.6) * (H - horizon);
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+  }
+  // صخور وأكياس رمل كغطاء
+  for (let i = 0; i < 18; i++) {
+    const rx = 120 + i * 145 + ((i * 91) % 70);
+    const ry = 1010 + ((i * 53) % 260);
+    const sx = w2sx(rx), sy = w2sy(ry), s = scale();
+    if (sx < -90 || sx > W + 90) continue;
+    ctx.fillStyle = "#7d7460";
+    ctx.beginPath(); ctx.ellipse(sx, sy, 52 * s, 20 * s, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.beginPath(); ctx.ellipse(sx, sy + 3 * s, 52 * s, 7 * s, 0, 0, Math.PI); ctx.fill();
+  }
+}
+function drawRidge(parallax, baseY, amp, color, seed) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(-4, H);
+  for (let px = -4; px <= W + 8; px += 8) {
+    const wx = px / scale() + camX * parallax;
+    const y = baseY - Math.abs(Math.sin(wx * 0.004 + seed)) * amp - Math.sin(wx * 0.013 + seed * 2) * amp * 0.3;
+    ctx.lineTo(px, w2sy(y));
+  }
+  ctx.lineTo(W + 4, H);
+  ctx.closePath(); ctx.fill();
+}
+
+/* ---------- رسم هدف (قنّاص معادٍ، رسم أصلي بسيط) ---------- */
+function drawTarget(tg, now) {
+  const exp = exposure(tg, now);
+  const s = scale();
+  const cx = w2sx(tg.x), groundY = w2sy(tg.y);
+  const hPx = tg.h * s;
+  if (cx < -80 || cx > W + 80 || groundY < -120 || groundY > H + 120) return;
+  const bob = Math.sin(now * 6 + tg.phase) * hPx * 0.012;
+  const topY = groundY - hPx * exp + bob;
+  const wPx = hPx * 0.34;
+  const dir = tg.vx >= 0 ? 1 : -1;
+
+  // ظل
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath(); ctx.ellipse(cx, groundY + 2, wPx * 0.85, hPx * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(cx - wPx, topY - hPx * 0.2, wPx * 2, groundY - topY + hPx * 0.2);
+  ctx.clip();
+  ctx.fillStyle = "#2c2f26";
+  // الساقان
+  ctx.fillRect(cx - wPx * 0.42, groundY - hPx * 0.42, wPx * 0.34, hPx * 0.42);
+  ctx.fillRect(cx + wPx * 0.10, groundY - hPx * 0.42, wPx * 0.34, hPx * 0.42);
+  // الجذع
+  ctx.beginPath();
+  ctx.moveTo(cx - wPx * 0.55, groundY - hPx * 0.40);
+  ctx.lineTo(cx - wPx * 0.42, groundY - hPx * 0.78);
+  ctx.lineTo(cx + wPx * 0.42, groundY - hPx * 0.78);
+  ctx.lineTo(cx + wPx * 0.55, groundY - hPx * 0.40);
+  ctx.closePath(); ctx.fill();
+  // الرأس مع خوذة
+  const headR = hPx * 0.115, headY = groundY - hPx * 0.885 + bob * 0.4;
+  ctx.fillStyle = "#3a3e30";
+  ctx.beginPath(); ctx.arc(cx, headY, headR, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(cx - headR * 1.25, headY - headR * 0.35, headR * 2.5, headR * 0.4);
+  // البندقية
+  ctx.strokeStyle = "#1d1f1a"; ctx.lineWidth = Math.max(2, hPx * 0.035); ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(cx + dir * wPx * 0.2, groundY - hPx * 0.72);
+  ctx.lineTo(cx + dir * wPx * 1.5, groundY - hPx * 0.80);
+  ctx.stroke();
+  ctx.restore();
+
+  // غطاء يختبئ خلفه
+  if (exp < 0.99) {
+    ctx.fillStyle = "#7d7460";
+    ctx.beginPath();
+    ctx.ellipse(cx, groundY + hPx * 0.02, wPx * 1.5, hPx * (1 - exp) * 0.62, 0, Math.PI, 0);
+    ctx.fill();
+  }
+  // لمعة سكوب العدو أحياناً: تنبيه للاعب
+  if (now > tg.glintAt && now < tg.glintAt + 0.35 && exp > 0.6) {
+    const gx = cx + dir * wPx * 0.9, gy = groundY - hPx * 0.79;
+    ctx.strokeStyle = "rgba(255,240,180,0.95)"; ctx.lineWidth = 2;
+    const r = 7 + Math.sin(now * 40) * 2;
+    ctx.beginPath();
+    ctx.moveTo(gx - r, gy); ctx.lineTo(gx + r, gy);
+    ctx.moveTo(gx, gy - r); ctx.lineTo(gx, gy + r);
+    ctx.stroke();
+  }
+}
+
+/* ---------- السكوب وصليب التصويب ---------- */
+function drawScope(now) {
+  const sw = swayOffset(now * 1000);
+  const cx = W / 2 + sw.x, cy = H / 2 + sw.y;
+  if (zoom() > 1) {
+    const r = Math.min(W, H) * 0.46;
+    ctx.fillStyle = "rgba(0,0,0,0.94)";
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.arc(W / 2, H / 2, r, 0, Math.PI * 2, true);
+    ctx.fill("evenodd");
+    ctx.strokeStyle = "rgba(0,0,0,0.9)"; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(232,220,192,0.25)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, r - 7, 0, Math.PI * 2); ctx.stroke();
+    // صليب مع نقاط قياس
+    ctx.strokeStyle = "rgba(10,10,10,0.92)"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - r, cy); ctx.lineTo(cx - 16, cy);
+    ctx.moveTo(cx + 16, cy); ctx.lineTo(cx + r, cy);
+    ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy - 16);
+    ctx.moveTo(cx, cy + 16); ctx.lineTo(cx, cy + r);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(10,10,10,0.92)";
+    for (let i = 1; i <= 4; i++) {
+      const d = i * r * 0.18;
+      [[cx - d, cy], [cx + d, cy], [cx, cy - d], [cx, cy + d]].forEach(p => {
+        ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+  } else {
+    ctx.strokeStyle = "rgba(10,10,10,0.85)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 40, cy); ctx.lineTo(cx - 10, cy);
+    ctx.moveTo(cx + 10, cy); ctx.lineTo(cx + 40, cy);
+    ctx.moveTo(cx, cy - 40); ctx.lineTo(cx, cy - 10);
+    ctx.moveTo(cx, cy + 10); ctx.lineTo(cx, cy + 40);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#c0392b";
+  ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+
+  // علامة إصابة
+  if (now * 1000 < hitMarkUntil) {
+    ctx.strokeStyle = "#ffd76a"; ctx.lineWidth = 3.5; ctx.lineCap = "round";
+    const d = 13;
+    ctx.beginPath();
+    ctx.moveTo(cx - d, cy - d); ctx.lineTo(cx - d * 0.35, cy - d * 0.35);
+    ctx.moveTo(cx + d, cy - d); ctx.lineTo(cx + d * 0.35, cy - d * 0.35);
+    ctx.moveTo(cx - d, cy + d); ctx.lineTo(cx - d * 0.35, cy + d * 0.35);
+    ctx.moveTo(cx + d, cy + d); ctx.lineTo(cx + d * 0.35, cy + d * 0.35);
+    ctx.stroke();
+  }
+  // وميض الإطلاق
+  if (now * 1000 < flashUntil) {
+    const g = ctx.createRadialGradient(W / 2, H, 10, W / 2, H, Math.min(W, H) * 0.55);
+    g.addColorStop(0, "rgba(255,214,130,0.55)");
+    g.addColorStop(1, "rgba(255,214,130,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  return { cx, cy };
+}
+
+/* ---------- الحلقة الرئيسية ---------- */
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const now = ts / 1000;
+  const dt = Math.min(0.05, lastTs ? now - lastTs : 0.016);
+  lastTs = now;
+  if (!playing) { drawScene(now); return; }
+
+  // المؤقّت
+  timeLeft -= dt;
+  if (timeLeft <= 0) { timeLeft = 0; updateHud(); endRound(); }
+  // النفس
+  if (breathHeld && !breathLocked) {
+    breath -= dt * 34;
+    if (breath <= 0) { breath = 0; breathLocked = true; }
+  } else {
+    breath = Math.min(100, breath + dt * 17);
+    if (breathLocked && breath > 32) breathLocked = false;
+  }
+  breathFill.style.width = breath + "%";
+  breathFill.style.background = breathLocked ? "#c0392b" : "#e0a458";
+
+  // حركة الأهداف
+  for (const tg of targets) {
+    tg.x += tg.vx * dt;
+    if (tg.x < 140 || tg.x > WORLD_W - 140) tg.vx *= -1;
+    if (now > tg.glintAt + 0.4) tg.glintAt = now + 2.5 + Math.random() * 5;
+  }
+  while (targets.length < 4) targets.push(spawnTarget());
+
+  // اهتزاز ارتداد بسيط بعد الإطلاق
+  let shX = 0, shY = 0;
+  if (ts < shakeUntil) { shX = (Math.random() - 0.5) * 7; shY = -Math.random() * 7; }
+  ctx.save();
+  ctx.translate(shX, shY);
+  drawScene(now);
+  // الأهداف الأبعد أولاً
+  [...targets].sort((a, b) => b.dist - a.dist).forEach(tg => drawTarget(tg, now));
+  // خط الطلقة
+  if (tracer && ts < tracer.until) {
+    ctx.strokeStyle = "rgba(255,230,160,0.85)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(W / 2, H); ctx.lineTo(tracer.x, tracer.y); ctx.stroke();
+  }
+  ctx.restore();
+  const aim = drawScope(now);
+  updateRangefinder(aim, now);
+  updateHud();
+}
+requestAnimationFrame(frame);
+
+function updateRangefinder(aim, now) {
+  if (zoom() === 1) { rangefinder.style.display = "none"; return; }
+  let best = null, bestD = 90;
+  for (const tg of targets) {
+    const d = Math.hypot(w2sx(tg.x) - aim.cx, w2sy(tg.y - tg.h * 0.55) - aim.cy);
+    if (d < bestD) { bestD = d; best = tg; }
+  }
+  if (best) {
+    rangefinder.textContent = "🎯 الهدف على بُعد " + best.dist + " متر";
+    rangefinder.style.display = "block";
+  } else rangefinder.style.display = "none";
+}
+
+function updateHud() {
+  scoreVal.textContent = score;
+  timerVal.textContent = Math.ceil(timeLeft);
+  timerBox.classList.toggle("low", timeLeft <= 10);
+  ammoVal.textContent = "▮".repeat(ammo) + "▯".repeat(MAG_SIZE - ammo);
+  reloadBtn.classList.toggle("needs", ammo === 0 && !reloading);
+}
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1100);
+}
+
+/* ---------- الإطلاق ---------- */
+function fire() {
+  if (!playing) return;
+  const nowMs = performance.now();
+  if (reloading || nowMs < boltUntil) return;
+  if (ammo <= 0) { sndEmpty(); toast("الذخيرة خالصة — عبّئ 🔄"); return; }
+  ammo--; shots++;
+  boltUntil = nowMs + 750;                 // تلقيم يدوي بين الطلقات
+  flashUntil = nowMs + 90;
+  shakeUntil = nowMs + 130;
+  sndShot();
+  if (navigator.vibrate) navigator.vibrate(45);
+
+  const sw = swayOffset(nowMs);
+  const px = W / 2 + sw.x, py = H / 2 + sw.y;
+  tracer = { x: px, y: py, until: nowMs + 140 };
+  const wx = s2wx(px), wy = s2wy(py);
+  const now = nowMs / 1000;
+
+  let hitTg = null, headshot = false, hitQuality = 0;
+  for (const tg of targets) {
+    const exp = exposure(tg, now);
+    const topY = tg.y - tg.h * exp;
+    const halfW = tg.h * 0.20;
+    if (wx < tg.x - halfW || wx > tg.x + halfW || wy < topY || wy > tg.y) continue;
+    const headY = tg.y - tg.h * 0.885, headR = tg.h * 0.13;
+    const isHead = Math.hypot(wx - tg.x, wy - headY) <= headR && exp > 0.75;
+    const centerY = tg.y - tg.h * exp * 0.55;
+    const quality = Math.max(0, 1 - Math.hypot(wx - tg.x, wy - centerY) / (tg.h * 0.55));
+    if (!hitTg || tg.dist > hitTg.dist) { hitTg = tg; headshot = isHead; hitQuality = quality; }
+  }
+
+  if (hitTg) {
+    hits++;
+    let pts = Math.round(hitTg.dist / 2 + hitQuality * 60);
+    if (headshot) pts *= 2;
+    score += pts;
+    hitMarkUntil = nowMs + 450;
+    sndHit(headshot);
+    if (navigator.vibrate) navigator.vibrate([25, 40, 25]);
+    toast((headshot ? "🎯 إصابة رأس! +" : "إصابة! +") + pts + "  (" + hitTg.dist + "م)");
+    targets = targets.filter(t => t !== hitTg);
+    targets.push(spawnTarget());
+  }
+  if (ammo === 0) setTimeout(() => { if (playing && ammo === 0) toast("عبّئ الذخيرة 🔄"); }, 500);
+  updateHud();
+}
+
+function reload() {
+  if (!playing || reloading || ammo === MAG_SIZE) return;
+  reloading = true;
+  fireBtn.disabled = true;
+  sndReload();
+  toast("جارٍ التعبئة…");
+  setTimeout(() => {
+    ammo = MAG_SIZE; reloading = false; fireBtn.disabled = false;
+    updateHud();
+  }, 1400);
+}
+
+/* ---------- التحكم باللمس والفأرة ---------- */
+let dragging = false, lastPX = 0, lastPY = 0;
+canvas.addEventListener("pointerdown", e => {
+  dragging = true; lastPX = e.clientX; lastPY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", e => {
+  if (!dragging || !playing) return;
+  const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
+  lastPX = e.clientX; lastPY = e.clientY;
+  camX += dx / scale();
+  camY += dy / scale();
+  camX = Math.max(240, Math.min(WORLD_W - 240, camX));
+  camY = Math.max(300, Math.min(1180, camY));
+});
+["pointerup", "pointercancel"].forEach(ev =>
+  canvas.addEventListener(ev, () => { dragging = false; }));
+
+fireBtn.addEventListener("pointerdown", e => { e.preventDefault(); fire(); });
+reloadBtn.addEventListener("click", reload);
+$("zoomBtn").addEventListener("click", () => {
+  zoomIdx = (zoomIdx + 1) % ZOOMS.length;
+  zoomVal.textContent = zoom() + "x";
+  sndClick();
+});
+const breathBtn = $("breathBtn");
+breathBtn.addEventListener("pointerdown", e => { e.preventDefault(); breathHeld = true; });
+["pointerup", "pointerleave", "pointercancel"].forEach(ev =>
+  breathBtn.addEventListener(ev, () => { breathHeld = false; }));
+window.addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); fire(); }
+  if (e.key === "r" || e.key === "R") reload();
+  if (e.key === "z" || e.key === "Z") $("zoomBtn").click();
+});
+
+/* ---------- بدء وإنهاء الجولة ---------- */
+function startRound() {
+  initAudio();
+  score = 0; hits = 0; shots = 0; ammo = MAG_SIZE;
+  timeLeft = ROUND_TIME; zoomIdx = 0; zoomVal.textContent = "1x";
+  breath = 100; breathLocked = false; breathHeld = false;
+  camX = WORLD_W / 2; camY = 760;
+  targets = [];
+  for (let i = 0; i < 4; i++) targets.push(spawnTarget());
+  playing = true;
+  $("startScreen").style.display = "none";
+  $("endScreen").style.display = "none";
+  hud.style.display = "flex";
+  controls.style.display = "flex";
+  updateHud();
+  toast("اصطد الأهداف البعيدة 🎯");
+}
+function endRound() {
+  playing = false;
+  hud.style.display = "none";
+  controls.style.display = "none";
+  rangefinder.style.display = "none";
+  const acc = shots ? Math.round(hits / shots * 100) : 0;
+  $("finalScore").textContent = score;
+  $("finalHits").textContent = hits;
+  $("finalAcc").textContent = acc + "%";
+  $("rankLine").textContent =
+    score >= 1600 ? "🏆 قنّاص أسطوري!" :
+    score >= 1000 ? "🥇 قنّاص محترف" :
+    score >= 550  ? "🥈 عين حادة" :
+    score >= 200  ? "🥉 بداية طيبة" : "🎯 تدرّب أكثر على السكوب";
+  $("endScreen").style.display = "flex";
+  tone(660, 0.18, 0.2); tone(880, 0.22, 0.2, 0.14); tone(1100, 0.3, 0.18, 0.3);
+}
+
+async function startWithCamera() {
+  initAudio();
+  const msg = $("camMsg");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    msg.textContent = "الكاميرا غير متاحة هنا، بنبدأ بالخلفية المرسومة.";
+    useCamera = false; startRound(); return;
+  }
+  try {
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" },
+                 width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+    } catch (e1) {
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: true, audio: false
+      });
+    }
+    video.srcObject = camStream;
+    await video.play();
+    useCamera = true;
+    startRound();
+  } catch (err) {
+    useCamera = false;
+    msg.textContent = "ما قدرنا نشغّل الكاميرا، بنبدأ بالخلفية المرسومة.";
+    startRound();
+  }
+}
+$("startCamBtn").addEventListener("click", startWithCamera);
+$("startNoCamBtn").addEventListener("click", () => { useCamera = false; startRound(); });
+$("againBtn").addEventListener("click", startRound);
+$("menuBtn").addEventListener("click", () => {
+  $("endScreen").style.display = "none";
+  $("startScreen").style.display = "flex";
+});
+</script>
+</body>
+</html>

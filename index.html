@@ -49,7 +49,9 @@
   /* ---------- Controls ---------- */
   #controls{position:fixed;bottom:0;right:0;left:0;display:none;z-index:5;
     padding:0 14px calc(14px + env(safe-area-inset-bottom));
-    justify-content:space-between;align-items:flex-end;gap:10px}
+    justify-content:space-between;align-items:flex-end;gap:10px;
+    pointer-events:none}   /* السحب يعمل من أي مكان بالشاشة، حتى تحت */
+  #controls button{pointer-events:auto}
   .ctl-col{display:flex;flex-direction:column;gap:10px;align-items:center}
   button{font-family:inherit;cursor:pointer;border:1px solid var(--line);
     background:var(--panel);color:var(--sand);border-radius:16px;
@@ -168,9 +170,10 @@
 <div class="screen" id="startScreen">
   <div class="card">
     <h1>عين الصقر</h1>
-    <p class="tag">قنّاص المسافة — النسخة الثانية</p>
+    <p class="tag">قنّاص المسافة — بدون مؤشر اتجاه</p>
     <div class="rules">
-      🧭 <b>15 جندياً</b> حولك بكل الاتجاهات <b>360°</b> — اسحب بإصبعك لتدوير التصويب، والبوصلة فوق تدلّك عليهم.<br>
+      🧭 <b>15 جندياً صغيراً وبعيداً</b> حولك بكل الاتجاهات <b>360°</b> وبدون مؤشر اتجاه — دوّر عليهم بنفسك بالسكوب.<br>
+      🏃 الجنود <b>يتحركون باستمرار</b> بين التلال والأسطح والأبراج والسواتر، وينحنون ويختبئون ثم يظهرون.<br>
       🎯 اكبس <b>تصويب</b> للدخول بالسكوب (2x ‏/ 4x ‏/ 8x)، وزر <b>×</b> فوقه لفك التصويب.<br>
       😮‍💨 اضغط <b>احبس نفسك</b> مطوّلاً لتثبيت التصويب لحظة الإطلاق.<br>
       ⏱️ عندك <b>60 ثانية</b>: اصطد الـ15 كلهم قبل ما يخلص الوقت، وإلا جندي باقٍ بيطلق عليك!<br>
@@ -214,10 +217,11 @@
 <script>
 "use strict";
 /* ============================================================
-   عين الصقر — قنّاص المسافة (النسخة الثانية)
+   عين الصقر — قنّاص المسافة
    لعبة أصلية بالكامل: كل الرسوم والأصوات مولّدة بالكود.
-   15 جندياً حول اللاعب 360°، 60 ثانية، سكوب مع زر فك تصويب،
-   لعب مفرد وواحد ضد واحد عبر PeerJS (WebRTC) برابط دعوة.
+   15 جندياً صغيراً وبعيداً حول اللاعب 360° وبدون مؤشر اتجاه،
+   يتحركون ويختبئون على تلال وأسطح وأبراج، 60 ثانية، سكوب مع
+   زر فك تصويب، لعب مفرد وواحد ضد واحد عبر PeerJS برابط دعوة.
    ============================================================ */
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -344,18 +348,32 @@ const sndSlowBullet = () => {
 function spawnSoldiers(seed) {
   const rnd = mulberry32(seed || 12345);
   const list = [];
+  const nowS = performance.now() / 1000;
   for (let i = 0; i < TOTAL_SOLDIERS; i++) {
-    const bearing = wrapAngle(i * (360 / TOTAL_SOLDIERS) + (rnd() - 0.5) * 16);
-    const dist = Math.round(90 + rnd() * 330);                 // 90–420 متر
+    const bearing = wrapAngle(i * (360 / TOTAL_SOLDIERS) + (rnd() - 0.5) * 18);
+    // مسافات بعيدة كالنسخة الأولى، موزعة طبقات: 110–425 متراً
+    const dist = Math.round(110 + (i % 5) * 62 + rnd() * 58);
+    // موقع الجندي في الميدان المفتوح: أرض، تلة، سطح، أو برج
+    const pr = rnd();
+    const perch = pr < 0.34 ? "ground" : pr < 0.59 ? "hill" : pr < 0.84 ? "roof" : "tower";
+    const lift = perch === "ground" ? 0 :
+                 perch === "hill" ? 22 + rnd() * 26 :
+                 perch === "roof" ? 52 + rnd() * 34 : 78 + rnd() * 40;
     const pattern = [];
     for (let k = 0; k < 14; k++) pattern.push([rnd(), rnd(), 0.05 + rnd() * 0.09]);
     list.push({
-      id: i, bearing, dist,
-      drift: (rnd() < 0.5 ? -1 : 1) * (0.25 + rnd() * 0.7) * (170 / dist), // درجات/ثانية
+      id: i, bearing, homeBearing: bearing, dist, perch, lift,
+      // حركة مستمرة: دورية حول موقعه، تنقّل واندفاعات قصيرة وتوقفات
+      patrol: 2.2 + rnd() * 3.4,                       // مدى الدورية بالدرجات
+      speed: (0.55 + rnd() * 0.85) * (190 / dist),     // درجات/ثانية
+      targetBearing: wrapAngle(bearing + (rnd() - 0.5) * 5),
+      moveState: "move", stateUntil: nowS + 1 + rnd() * 2.5,
+      moving: true,
       phase: rnd() * Math.PI * 2,
-      hideCycle: 3.5 + rnd() * 4,
-      born: performance.now() / 1000 + rnd() * 2,
-      glintAt: performance.now() / 1000 + 1 + rnd() * 5,
+      hideCycle: 4 + rnd() * 4,                        // دورة اختباء 4–8 ثوانٍ
+      upFrac: 0.5 + rnd() * 0.15,                     // ظاهر 50–65% من الدورة
+      born: nowS + rnd() * 3,
+      glintAt: nowS + 2 + rnd() * 6,
       pattern, alive: true
     });
   }
@@ -363,25 +381,52 @@ function spawnSoldiers(seed) {
 }
 function exposure(s, now) {
   const cyc = (now - s.born) % s.hideCycle;
-  const up = s.hideCycle * 0.55;
+  const up = s.hideCycle * s.upFrac;
   if (cyc < up - 0.4) return 1;
-  if (cyc < up) return 1 - (cyc - (up - 0.4)) / 0.4 * 0.72;
-  if (cyc < s.hideCycle - 0.4) return 0.28;
-  return 0.28 + (cyc - (s.hideCycle - 0.4)) / 0.4 * 0.72;
+  if (cyc < up) return 1 - (cyc - (up - 0.4)) / 0.4 * 0.78;
+  if (cyc < s.hideCycle - 0.4) return 0.22;
+  return 0.22 + (cyc - (s.hideCycle - 0.4)) / 0.4 * 0.78;
 }
 /* إسقاط جندي على الشاشة مع التقريب حول المركز */
 function project(s) {
   const dxDeg = angleDiff(s.bearing, heading);
   const horizonY = H * 0.60 - pitch * pxPerDeg() * 0.9;
   const x0 = W / 2 + dxDeg * pxPerDeg();
-  const ground0 = horizonY + (15000 / (s.dist + 70)) * heightFactor();
-  const h0 = Math.max(15, Math.min(60, 5400 / s.dist)) * heightFactor();
+  const liftPx = s.lift * heightFactor() * (210 / (s.dist + 70));
+  const ground0 = horizonY + (15000 / (s.dist + 70)) * heightFactor() - liftPx;
+  // حجم صغير بعيد كالنسخة الأولى: ~3500/المسافة بكسل عند 1x
+  const h0 = Math.max(8.5, Math.min(32, 3500 / s.dist)) * heightFactor();
   const z = zoom();
   return {
     x: W / 2 + (x0 - W / 2) * z,
     groundY: H / 2 + (ground0 - H / 2) * z,
     h: h0 * z, dxDeg
   };
+}
+
+/* حركة الجنود: دورية وتنقّل بين المواقع واندفاع وتوقف وانحناء */
+function updateSoldier(s, dt, now) {
+  if (!s.alive) return;
+  if (now > s.glintAt + 0.35) s.glintAt = now + 4 + Math.random() * 6;
+  if (now >= s.stateUntil) {
+    const r = Math.random();
+    if (r < 0.22) {                       // توقف قصير ومراقبة
+      s.moveState = "pause"; s.stateUntil = now + 0.7 + Math.random() * 1.4;
+    } else if (r < 0.42) {                // اندفاع سريع لموقع جديد
+      s.moveState = "dash"; s.stateUntil = now + 0.9 + Math.random() * 1.1;
+      s.targetBearing = wrapAngle(s.homeBearing + (Math.random() - 0.5) * 2 * s.patrol);
+    } else {                              // مشي عادي لموقع جديد
+      s.moveState = "move"; s.stateUntil = now + 1.6 + Math.random() * 2.6;
+      s.targetBearing = wrapAngle(s.homeBearing + (Math.random() - 0.5) * 2 * s.patrol);
+    }
+  }
+  s.moving = s.moveState !== "pause";
+  if (!s.moving) return;
+  const diff = angleDiff(s.targetBearing, s.bearing);
+  const spd = s.speed * (s.moveState === "dash" ? 2.3 : 1);
+  const step = Math.sign(diff) * Math.min(Math.abs(diff), spd * dt);
+  s.bearing = wrapAngle(s.bearing + step);
+  if (Math.abs(diff) < 0.05) s.stateUntil = Math.min(s.stateUntil, now + 0.15);
 }
 
 /* ---------- رسم الخلفية (بانوراما 360 تلتف) ---------- */
@@ -657,12 +702,44 @@ function drawSoldier(cx, groundY, hPx, dir, exp, pattern, bob) {
     ctx.fill();
   }
 }
+/* ما يقف عليه الجندي: تلة أو سطح أو برج أو ساتر */
+function drawPerch(s, p) {
+  const z = zoom(), w = Math.max(26, p.h * 2.6);
+  if (s.perch === "hill") {
+    ctx.fillStyle = "#7c7a52";
+    ctx.beginPath(); ctx.ellipse(p.x, p.groundY + 3 * z, w, p.h * 0.5, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,0.15)";
+    ctx.beginPath(); ctx.ellipse(p.x, p.groundY + 3 * z, w, p.h * 0.16, 0, 0, Math.PI); ctx.fill();
+  } else if (s.perch === "roof") {
+    ctx.fillStyle = "#6d6a5c";
+    ctx.fillRect(p.x - w * 0.8, p.groundY, w * 1.6, p.h * 1.7);
+    ctx.fillStyle = "rgba(240,230,200,0.45)";
+    ctx.fillRect(p.x - w * 0.55, p.groundY + p.h * 0.45, w * 0.3, p.h * 0.4);
+    ctx.fillRect(p.x + w * 0.25, p.groundY + p.h * 0.45, w * 0.3, p.h * 0.4);
+    ctx.fillStyle = "#57544a";
+    ctx.fillRect(p.x - w * 0.88, p.groundY - 3 * z, w * 1.76, 4 * z);
+  } else if (s.perch === "tower") {
+    ctx.strokeStyle = "#4c4638"; ctx.lineWidth = Math.max(2, p.h * 0.07);
+    ctx.beginPath();
+    ctx.moveTo(p.x - w * 0.5, p.groundY); ctx.lineTo(p.x - w * 0.72, p.groundY + p.h * 2.4);
+    ctx.moveTo(p.x + w * 0.5, p.groundY); ctx.lineTo(p.x + w * 0.72, p.groundY + p.h * 2.4);
+    ctx.moveTo(p.x - w * 0.62, p.groundY + p.h * 1.2); ctx.lineTo(p.x + w * 0.62, p.groundY + p.h * 1.2);
+    ctx.stroke();
+    ctx.fillStyle = "#5d5747";
+    ctx.fillRect(p.x - w * 0.72, p.groundY - 3 * z, w * 1.44, 5 * z);
+  } else {
+    ctx.fillStyle = "#7d7460";
+    ctx.beginPath(); ctx.ellipse(p.x, p.groundY + 2 * z, w * 0.8, p.h * 0.22, 0, Math.PI, 0); ctx.fill();
+  }
+}
 function drawSoldierTarget(s, now) {
   const p = project(s);
   if (p.x < -120 || p.x > W + 120 || p.groundY < -160 || p.groundY > H + 160) return;
   const exp = exposure(s, now);
-  const bob = Math.sin(now * 6 + s.phase) * p.h * 0.012;
-  const dir = s.drift >= 0 ? 1 : -1;
+  const bob = s.moving ? Math.abs(Math.sin(now * 9 + s.phase)) * p.h * 0.028
+                       : Math.sin(now * 2.2 + s.phase) * p.h * 0.008;
+  const dir = angleDiff(s.targetBearing, s.bearing) >= 0 ? 1 : -1;
+  drawPerch(s, p);
   drawSoldier(p.x, p.groundY, p.h, dir, exp, s.pattern, bob);
   // لمعة سكوب الجندي أحياناً: تنبيه للاعب
   if (now > s.glintAt && now < s.glintAt + 0.35 && exp > 0.6) {
@@ -674,45 +751,6 @@ function drawSoldierTarget(s, now) {
     ctx.moveTo(gx, gy - r); ctx.lineTo(gx, gy + r);
     ctx.stroke();
   }
-}
-
-/* ---------- البوصلة ومؤشر الاتجاه ---------- */
-function drawCompass() {
-  const cw = Math.min(W * 0.74, 540), ch = 32;
-  const x0 = (W - cw) / 2, y0 = W < H ? 84 : 66;
-  ctx.fillStyle = "rgba(16,20,16,0.72)";
-  ctx.beginPath(); ctx.roundRect(x0, y0, cw, ch, 10); ctx.fill();
-  ctx.strokeStyle = "rgba(232,220,192,0.35)"; ctx.lineWidth = 1; ctx.stroke();
-  const pxDeg = cw / 120;                       // البوصلة تعرض 120 درجة
-  const cardinals = [[0, "شمال"], [45, "شمال شرق"], [90, "شرق"], [135, "جنوب شرق"],
-                     [180, "جنوب"], [225, "جنوب غرب"], [270, "غرب"], [315, "شمال غرب"]];
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  for (let d = -60; d <= 60; d += 5) {
-    const ang = wrapAngle(heading + d);
-    const x = W / 2 + d * pxDeg;
-    const major = Math.round(ang) % 45 === 0;
-    ctx.strokeStyle = major ? "rgba(232,220,192,0.9)" : "rgba(232,220,192,0.35)";
-    ctx.beginPath(); ctx.moveTo(x, y0 + ch - (major ? 11 : 6)); ctx.lineTo(x, y0 + ch - 2); ctx.stroke();
-  }
-  ctx.font = "700 11px Tahoma, Arial";
-  cardinals.forEach(([ang, label]) => {
-    const diff = angleDiff(ang, heading);
-    if (Math.abs(diff) > 58) return;
-    ctx.fillStyle = "#e8dcc0";
-    ctx.fillText(label, W / 2 + diff * pxDeg, y0 + 10);
-  });
-  // نقاط حمراء: اتجاهات الجنود الباقين
-  soldiers.filter(s => s.alive).forEach(s => {
-    const diff = angleDiff(s.bearing, heading);
-    if (Math.abs(diff) > 60) return;
-    ctx.fillStyle = "#ff5a47";
-    ctx.beginPath(); ctx.arc(W / 2 + diff * pxDeg, y0 + ch - 7, 3.2, 0, Math.PI * 2); ctx.fill();
-  });
-  // مؤشر المركز
-  ctx.fillStyle = "#e0a458";
-  ctx.beginPath();
-  ctx.moveTo(W / 2 - 6, y0 - 1); ctx.lineTo(W / 2 + 6, y0 - 1); ctx.lineTo(W / 2, y0 + 7);
-  ctx.closePath(); ctx.fill();
 }
 
 /* ---------- السكوب وصليب التصويب ---------- */
@@ -883,11 +921,7 @@ function frame(ts) {
   breathFill.style.width = breath + "%";
   breathFill.style.background = breathLocked ? "#c0392b" : "#e0a458";
 
-  soldiers.forEach(s => {
-    if (!s.alive) return;
-    s.bearing = wrapAngle(s.bearing + s.drift * dt);
-    if (now > s.glintAt + 0.4) s.glintAt = now + 2.5 + Math.random() * 5;
-  });
+  soldiers.forEach(s => updateSoldier(s, dt, now));
 
   let shX = 0, shY = 0;
   if (ts < shakeUntil) { shX = (Math.random() - 0.5) * 7; shY = -Math.random() * 7; }
@@ -903,7 +937,6 @@ function frame(ts) {
   }
   ctx.restore();
   const aim = drawScope(now);
-  drawCompass();
   updateRangefinder(aim);
   updateHud();
 }
@@ -1021,13 +1054,14 @@ function reload() {
 }
 
 /* ---------- التحكم باللمس: سحب بنفس الاتجاه، دوران 360 ---------- */
-let dragging = false, lastPX = 0, lastPY = 0;
+let dragging = false, dragId = null, lastPX = 0, lastPY = 0;
 canvas.addEventListener("pointerdown", e => {
-  dragging = true; lastPX = e.clientX; lastPY = e.clientY;
-  canvas.setPointerCapture(e.pointerId);
+  if (dragging) return;
+  dragging = true; dragId = e.pointerId; lastPX = e.clientX; lastPY = e.clientY;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
 });
 canvas.addEventListener("pointermove", e => {
-  if (!dragging || state !== "playing") return;
+  if (!dragging || e.pointerId !== dragId || state !== "playing") return;
   const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
   lastPX = e.clientX; lastPY = e.clientY;
   const speed = 1 / (pxPerDeg() * Math.pow(zoom(), 0.7));
@@ -1035,7 +1069,9 @@ canvas.addEventListener("pointermove", e => {
   pitch = Math.max(-18, Math.min(38, pitch + dy * speed));  // تحت = تحت
 });
 ["pointerup", "pointercancel"].forEach(ev =>
-  canvas.addEventListener(ev, () => { dragging = false; }));
+  canvas.addEventListener(ev, e => {
+    if (e.pointerId === dragId) { dragging = false; dragId = null; }
+  }));
 
 fireBtn.addEventListener("pointerdown", e => { e.preventDefault(); fire(); });
 reloadBtn.addEventListener("click", reload);
@@ -1367,6 +1403,10 @@ window.__falconTest = {
     soldiers: soldiers.length, alive: soldiers.filter(s => s.alive).length,
     bearings: soldiers.map(s => s.bearing),
     dists: soldiers.map(s => s.dist),
+    perches: soldiers.map(s => s.perch),
+    speeds: soldiers.map(s => s.speed),
+    sizes1x: soldiers.map(s => Math.max(8.5, Math.min(32, 3500 / s.dist))),
+    exposures: soldiers.map(s => exposure(s, performance.now() / 1000)),
     aliveFlags: soldiers.map(s => s.alive),
     heading, pitch, timeLeft }),
   setHeading: deg => { heading = wrapAngle(deg); },
@@ -1374,7 +1414,10 @@ window.__falconTest = {
   setAmmo: n => { ammo = n; },
   setHits: n => { hits = n; },
   setTimeLeft: n => { timeLeft = n; },
-  inviteLink
+  inviteLink,
+  project, exposure, updateSoldier,
+  getSoldiers: () => soldiers,
+  setBreathHeld: v => { breathHeld = v; }
 };
 </script>
 </body>

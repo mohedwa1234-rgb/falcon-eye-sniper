@@ -232,7 +232,7 @@
   </div>
 </div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="peerjs.min.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -1434,6 +1434,19 @@ function inviteLink(code) {
   return location.href.split(/[?#]/)[0] + "?room=" + code;
 }
 function peerIdFor(code) { return "falcon-eye-sniper-" + code.toLowerCase(); }
+const PEER_CONFIG = { config: { iceServers: [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" }
+] } };
+let guestStarted = false, readyTimer = null;
+function hostStartBattle() {
+  if (mode !== "host" || state === "playing") return;
+  const seed = Math.floor(Math.random() * 1e9);
+  sendNet({ type: "start", seed });
+  setTimeout(() => sendNet({ type: "start", seed }), 600);
+  startRound(seed);
+}
 function netStatus(msg) { $("netStatus").textContent = msg; }
 function sendNet(obj) {
   if (conn && conn.open) { try { conn.send(obj); } catch (e) { /* تجاهل */ } }
@@ -1442,8 +1455,10 @@ function setupConn(c) {
   conn = c;
   c.on("data", msg => {
     if (!msg || typeof msg !== "object") return;
-    if (msg.type === "start") {
-      startRound(msg.seed);
+    if (msg.type === "ready") {
+      hostStartBattle();
+    } else if (msg.type === "start") {
+      if (state !== "playing") startRound(msg.seed);
     } else if (msg.type === "hit") {
       oppHits = msg.hits; updateHud();
       toast("خصمك أصاب جندياً! (" + oppHits + "/" + TOTAL_SOLDIERS + ")");
@@ -1494,18 +1509,14 @@ async function hostGame() {
   $("inviteLink").value = inviteLink(roomCode);
   netStatus("بنجهّز الغرفة…");
   if (peer) { try { peer.destroy(); } catch (e) {} }
-  peer = new Peer(peerIdFor(roomCode));
+  peer = new Peer(peerIdFor(roomCode), PEER_CONFIG);
   peer.on("open", () => {
-    netStatus("الغرفة جاهزة ✅ ابعت الرابط لصديقك، وبس يدخل بتبدأ المعركة لحالها.");
+    netStatus("الغرفة جاهزة ✅ ابعت الرابط لصديقك وضل فاتح هاي الصفحة، وبس يفتح الرابط بيدخل وبتبدأ المعركة لحالها.");
   });
   peer.on("connection", c => {
     setupConn(c);
     netStatus("صديقك وصل! بنبدأ المعركة…");
-    c.on("open", () => {
-      const seed = Math.floor(Math.random() * 1e9);
-      sendNet({ type: "start", seed });
-      startRound(seed);
-    });
+    c.on("open", () => hostStartBattle());
   });
   peer.on("error", err => {
     if (err && err.type === "unavailable-id" && hostRetries < 3) {
@@ -1516,7 +1527,8 @@ async function hostGame() {
     }
   });
 }
-async function joinGame(code) {
+async function joinGame(code, attempt) {
+  attempt = attempt || 0;
   await ensureCamera();
   if (peerUnavailable()) {
     $("invitePanel").style.display = "block";
@@ -1529,7 +1541,7 @@ async function joinGame(code) {
   $("inviteLink").value = inviteLink(code);
   netStatus("بنتصل بغرفة صديقك…");
   if (peer) { try { peer.destroy(); } catch (e) {} }
-  peer = new Peer();
+  peer = new Peer(PEER_CONFIG);
   let joined = false;
   peer.on("open", () => {
     const c = peer.connect(peerIdFor(code), { reliable: true });
@@ -1538,13 +1550,24 @@ async function joinGame(code) {
       joined = true;
       netStatus("اتصلت بصديقك ✅ المعركة بتبدأ هلا…");
       sendNet({ type: "ready" });
+      clearInterval(readyTimer);
+      readyTimer = setInterval(() => {
+        if (state === "playing") { clearInterval(readyTimer); return; }
+        sendNet({ type: "ready" });
+      }, 2000);
     });
     setTimeout(() => {
       if (!joined) netStatus("ما قدرنا نوصل لغرفة صديقك. تأكد إنه فاتح اللعبة والرابط صحيح، أو العب مفرد.");
     }, 14000);
   });
-  peer.on("error", () => {
-    if (!joined) netStatus("ما قدرنا نوصل لغرفة صديقك. تأكد إنه فاتح اللعبة والرابط صحيح، أو العب مفرد.");
+  peer.on("error", err => {
+    if (joined) return;
+    if (err && err.type === "peer-unavailable" && attempt < 8) {
+      netStatus("غرفة صديقك لسا مش مفتوحة… بنعيد المحاولة لحالنا، خليك فاتح هاي الصفحة وخليه يفتح الغرفة.");
+      setTimeout(() => { if (state !== "playing") joinGame(code, attempt + 1); }, 5000);
+    } else {
+      netStatus("ما قدرنا نوصل لغرفة صديقك. خليه يفتح اللعبة ويكبس «دعوة صديق» ويضل فاتح الصفحة، ويبعتلك الرابط الجديد.");
+    }
   });
 }
 
@@ -1603,7 +1626,8 @@ $("menuBtn").addEventListener("click", () => {
     $("joinBtn").style.display = "block";
     $("invitePanel").style.display = "block";
     $("inviteLink").value = inviteLink(code.toUpperCase());
-    netStatus("صديقك داعيك لمعركة واحد ضد واحد ⚔️ اكبس «انضم لغرفة صديقك».");
+    netStatus("صديقك داعيك لمعركة واحد ضد واحد ⚔️ بنوصلك بالغرفة تلقائياً…");
+    setTimeout(() => joinGame(code.toUpperCase()), 400);
   }
 })();
 

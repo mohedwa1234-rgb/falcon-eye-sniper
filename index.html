@@ -172,7 +172,7 @@
     <h1>عين الصقر</h1>
     <p class="tag">قنّاص المسافة — بدون مؤشر اتجاه</p>
     <div class="rules">
-      🧭 <b>15 جندياً صغيراً وبعيداً</b> حولك بكل الاتجاهات <b>360°</b> وبدون مؤشر اتجاه — دوّر عليهم بنفسك بالسكوب.<br>
+      🧭 <b>15 جندياً صغيراً وبعيداً</b> حولك بكل الاتجاهات <b>360°</b> وبدون مؤشر اتجاه — دوّر عليهم بنفسك، وبالسكوب بس بيطلعلك <b>سهم صغير</b> يدلك على أقرب جندي.<br>
       🏃 الجنود <b>يتحركون باستمرار</b> بين التلال والأسطح والأبراج والسواتر، وينحنون ويختبئون ثم يظهرون.<br>
       🎯 اكبس <b>تصويب</b> للدخول بالسكوب (2x ‏/ 4x ‏/ 8x)، وزر <b>×</b> فوقه لفك التصويب.<br>
       😮‍💨 اضغط <b>احبس نفسك</b> مطوّلاً لتثبيت التصويب لحظة الإطلاق.<br>
@@ -814,6 +814,36 @@ function drawScope(now) {
   return { cx, cy };
 }
 
+/* سهم صغير داخل السكوب فقط: يشير لأقرب جندي باقٍ، لا بوصلة ولا نقاط */
+function nearestArrowInfo() {
+  if (state !== "playing" || zoom() <= 1) return null;
+  let best = null;
+  soldiers.forEach(s => { if (s.alive && (!best || s.dist < best.dist)) best = s; });
+  if (!best) return null;
+  const p = project(best);
+  const cy = p.groundY - p.h * 0.55;
+  const dx = p.x - W / 2, dy = cy - H / 2;
+  const scopeR = Math.min(W, H) * 0.46;
+  if (Math.hypot(dx, dy) < scopeR * 0.92) return null;  // الجندي قدامك فعلاً
+  return { id: best.id, dist: best.dist, angle: Math.atan2(dy, dx), scopeR };
+}
+function drawNearestArrow() {
+  const info = nearestArrowInfo();
+  if (!info) return;
+  const r = info.scopeR - 20;
+  const x = W / 2 + Math.cos(info.angle) * r;
+  const y = H / 2 + Math.sin(info.angle) * r;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(info.angle);
+  ctx.fillStyle = "rgba(224,164,88,0.95)";
+  ctx.strokeStyle = "rgba(16,20,16,0.85)"; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(11, 0); ctx.lineTo(-7, -7); ctx.lineTo(-3, 0); ctx.lineTo(-7, 7);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
 /* ---------- مشهد الطلقة البطيئة المقربة ---------- */
 const BULLET_SCENE_MS = 3400;
 function drawBulletScene(nowMs) {
@@ -937,6 +967,7 @@ function frame(ts) {
   }
   ctx.restore();
   const aim = drawScope(now);
+  drawNearestArrow();
   updateRangefinder(aim);
   updateHud();
 }
@@ -1415,7 +1446,7 @@ window.__falconTest = {
   setHits: n => { hits = n; },
   setTimeLeft: n => { timeLeft = n; },
   inviteLink,
-  project, exposure, updateSoldier,
+  project, exposure, updateSoldier, nearestArrowInfo,
   getSoldiers: () => soldiers,
   setBreathHeld: v => { breathHeld = v; }
 };

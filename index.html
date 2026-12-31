@@ -361,7 +361,9 @@ function drawRemotePlayers(now) {
     ctx.fillStyle = pl.team === myTeam ? "rgba(90,200,120,0.95)" : "rgba(230,80,60,0.95)";
     ctx.font = "bold " + Math.max(11, pr.h * 0.42) + "px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(pl.team === myTeam ? "🟢 زميلك" : "🔴 عدو", pr.x, pr.groundY - pr.h * 1.62);
+    ctx.beginPath();
+    ctx.arc(pr.x, pr.groundY - pr.h * 1.58, Math.max(5, pr.h * 0.16), 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 function teamTotal(team) {

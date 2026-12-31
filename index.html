@@ -184,6 +184,15 @@
 </div>
 
 <div id="waitBanner"><div class="ttl" id="waitTitle">⏳ بانتظار صديقك… زر الإطلاق معلّق لحد ما يدخل</div>
+    <div id="timePick" style="display:none;margin-bottom:10px">
+      <div style="font-weight:800;margin-bottom:6px">⏱️ وقت اللعبة (إنت بتحدده)</div>
+      <div style="display:flex;gap:6px;justify-content:center">
+        <button class="btn-ghost timeBtn" data-t="60">دقيقة</button>
+        <button class="btn-ghost timeBtn" data-t="120">دقيقتين</button>
+        <button class="btn-ghost timeBtn" data-t="180">3 دقائق</button>
+        <button class="btn-ghost timeBtn" data-t="300">5 دقائق</button>
+      </div>
+    </div>
     <button class="btn-main" id="startBattleBtn" style="display:none;width:100%;margin-bottom:10px">⚔️ ابدأ المعركة</button>
     <div id="invitePanel">
       <div class="ttl">رابط دعوة صديقك</div>
@@ -206,6 +215,8 @@
       <button class="btn-small" id="aimBtn">🎯 تصويب<span class="sub" id="zoomVal">بدون سكوب</span></button>
     </div>
     <button class="btn-small" id="breathBtn">😮‍💨 احبس نفسك<span class="sub">اضغط مطوّلاً</span><span id="breathFill"></span></button>
+    <button class="btn-ghost" id="hideBtn" style="display:none">🙈 اختباء</button>
+    <button class="btn-ghost" id="spectateBtn" style="display:none">👀 تنقّل بين زملائك</button>
   </div>
   <button id="fireBtn">إطلاق<br>نار</button>
   <div class="ctl-col">
@@ -294,7 +305,8 @@ const aimBtn = $("aimBtn"), exitScopeBtn = $("exitScopeBtn");
 
 /* ---------- الثوابت والحالة ---------- */
 const ZOOMS = [1, 2, 4, 8];
-const ROUND_TIME = 60, MAG_SIZE = 5, TOTAL_SOLDIERS = 15;
+let ROUND_TIME = 60, hostRoundTime = 60;
+const MAG_SIZE = 5, TOTAL_SOLDIERS = 15;
 
 let W = 0, H = 0, DPR = 1;
 let state = "menu";               // menu | playing | bullet | ended
@@ -320,6 +332,38 @@ let oppHits = 0, oppFinish = null, myFinish = null;
 let targetSoldiers = TOTAL_SOLDIERS, myTeam = "A";
 let teamSize = { A: 1, B: 1 }, playerHits = {}, playerTeam = {}, deadPlayers = new Set();
 let lobbyPlayers = [];   // host side: [{id, team}]
+let mySpot = { b: Math.floor(Math.random() * 30), r: 1, c: 1 };
+let myHidden = false, eliminated = false, lastMoveAt = -99, spectateIdx = 0;
+let remotePlayers = {};  // id -> {team, spot, hidden, alive}
+function spotBearing(spot) {
+  const bBearing = spot.b * 12 + ((spot.b * 37) % 5);
+  return wrapAngle(bBearing + (spot.c - 1) * 1.6);
+}
+function spotSoldier(spot) {
+  return {
+    bearing: spotBearing(spot), targetBearing: spotBearing(spot), dist: 185,
+    lift: spot.r < 0 ? 96 : 80 - spot.r * 15, perch: spot.r < 0 ? "roof" : "window",
+    moving: false, phase: spot.b, hideCycle: 9999, upFrac: 1, born: -9999,
+    glintAt: 1e12, pattern: [[0.2,0.3,0.08],[0.6,0.5,0.07],[0.4,0.8,0.09]], alive: true
+  };
+}
+function sendPresence() {
+  if (mode !== "solo") sendNet({ type: "presence", team: myTeam, spot: mySpot, hidden: myHidden, alive: !eliminated });
+}
+function drawRemotePlayers(now) {
+  for (const id in remotePlayers) {
+    const pl = remotePlayers[id];
+    if (!pl.alive || pl.hidden || !pl.spot) continue;
+    const fake = spotSoldier(pl.spot);
+    const pr = project(fake);
+    if (pr.x < -120 || pr.x > W + 120) continue;
+    drawSoldier(pr.x, pr.groundY, pr.h * 1.5, 1, 1, fake.pattern, 0);
+    ctx.fillStyle = pl.team === myTeam ? "rgba(90,200,120,0.95)" : "rgba(230,80,60,0.95)";
+    ctx.font = "bold " + Math.max(11, pr.h * 0.42) + "px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(pl.team === myTeam ? "🟢 زميلك" : "🔴 عدو", pr.x, pr.groundY - pr.h * 1.62);
+  }
+}
 function teamTotal(team) {
   let t = team === myTeam ? hits : 0;
   for (const id in playerHits) if (playerTeam[id] === team) t += playerHits[id];
@@ -1163,6 +1207,7 @@ function frame(ts) {
   soldiers.filter(s => s.alive)
     .sort((a, b) => b.dist - a.dist)
     .forEach(s => drawSoldierTarget(s, now));
+  if (mode !== "solo") drawRemotePlayers(now);
   if (tracer && ts < tracer.until) {
     ctx.strokeStyle = "rgba(255,230,160,0.85)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(W / 2, H); ctx.lineTo(tracer.x, tracer.y); ctx.stroke();
@@ -1240,7 +1285,8 @@ exitScopeBtn.addEventListener("click", e => {
 
 /* ---------- الإطلاق ---------- */
 function fire() {
-  if (state !== "playing" || waitingFriend) return;
+  if (state !== "playing" || waitingFriend || eliminated) return;
+  if (myHidden) { toast("إنت مختفي 🙈 اطلع من الاختباء عشان تطلق"); return; }
   const nowMs = performance.now();
   if (reloading || nowMs < boltUntil) return;
   if (ammo <= 0) { sndEmpty(); toast("الذخيرة خالصة — عبّئ 🔄"); return; }
@@ -1256,6 +1302,29 @@ function fire() {
   tracer = { x: px, y: py, until: nowMs + 140 };
   const now = nowMs / 1000;
 
+  // قنص لاعب حقيقي من الفريق الثاني: إصابة وحدة بتقصيه
+  if (mode !== "solo") {
+    for (const id in remotePlayers) {
+      const pl = remotePlayers[id];
+      if (!pl.alive || pl.hidden || pl.team === myTeam || !pl.spot) continue;
+      const fake = spotSoldier(pl.spot);
+      const pr = project(fake);
+      const hh = pr.h * 1.5;
+      if (px >= pr.x - hh * 0.24 && px <= pr.x + hh * 0.24 && py >= pr.groundY - hh && py <= pr.groundY) {
+        pl.alive = false;
+        hitMarkUntil = nowMs + 600;
+        sndHit(true);
+        toast("🎯 قنصت لاعباً من الفريق الثاني وأقصيته!");
+        sendNet({ type: "eliminated", target: id, team: myTeam });
+        const enemyAlive = Object.values(remotePlayers).filter(x => x.team === enemyTeam() && x.alive).length;
+        if (enemyAlive === 0 && teamSize[enemyTeam()] > 0) {
+          updateHud(); finishLocal("all15"); return;
+        }
+        updateHud();
+        return;
+      }
+    }
+  }
   let hitS = null, headshot = false, hitQuality = 0;
   soldiers.filter(s => s.alive).forEach(s => {
     const p = project(s);
@@ -1341,6 +1410,7 @@ function startRound(seed, waiting, opts) {
   nextEnemyShotAt = performance.now() / 1000 + 2.6; lastDamageAt = -99;
   oppHits = 0; oppFinish = null; myFinish = null;
   playerHits = {}; deadPlayers = new Set();
+  eliminated = false; myHidden = false; remotePlayers = {};
   if (opts) {
     myTeam = opts.team || myTeam;
     teamSize = opts.sizes || teamSize;
@@ -1367,8 +1437,15 @@ function startRound(seed, waiting, opts) {
   fireBtn.classList.toggle("waiting", waitingFriend);
   fireBtn.innerHTML = waitingFriend ? "⏳ بانتظار<br>صديقك" : "إطلاق<br>نار";
   updateHud();
-  if (!waitingFriend)
-    toast(mode === "solo" ? "اصطد الـ15 جندياً حولك 🎯" : "بدأت المعركة! فريقك " + (myTeam === "A" ? "الأول" : "الثاني") + " — اصطدوا جنود الفريق الثاني الـ" + targetSoldiers + " ⚔️");
+  $("hideBtn").style.display = mode === "solo" ? "none" : "block";
+  $("hideBtn").textContent = "🙈 اختباء";
+  $("spectateBtn").style.display = "none";
+  if (!waitingFriend) {
+    toast(mode === "solo" ? "اصطد الـ15 جندياً حولك 🎯" : "بدأت المعركة! فريقك " + (myTeam === "A" ? "الأول" : "الثاني") + " — اصطدوا جنود الفريق الثاني الـ" + targetSoldiers + " واقنصوا لاعبيهم ⚔️");
+    sendPresence();
+    setTimeout(sendPresence, 1200);
+    setTimeout(sendPresence, 3000);
+  }
 }
 
 function finishLocal(reason) {
@@ -1590,9 +1667,10 @@ function hostStartBattle() {
   const sizes = { A: 1, B: 0 };
   lobbyPlayers.forEach(pl => sizes[pl.team]++);
   const seed = Math.floor(Math.random() * 1e9);
-  const payload = { type: "start", seed, sizes, players: lobbyPlayers };
+  const payload = { type: "start", seed, sizes, players: lobbyPlayers, time: hostRoundTime };
   sendNet(payload);
   setTimeout(() => sendNet(payload), 700);
+  ROUND_TIME = hostRoundTime;
   startRound(seed, false, { team: "A", sizes });
 }
 function handleNetMsg(msg) {
@@ -1612,6 +1690,21 @@ function handleNetMsg(msg) {
       }
       sendNet({ type: "lobby", players: lobbyPlayers });
     }
+  } else if (msg.type === "presence") {
+    remotePlayers[msg.from] = { team: msg.team, spot: msg.spot, hidden: msg.hidden, alive: msg.alive };
+    if (msg.team) playerTeam[msg.from] = msg.team;
+  } else if (msg.type === "eliminated") {
+    if (remotePlayers[msg.target]) remotePlayers[msg.target].alive = false;
+    if (msg.target === myNetId && !eliminated) {
+      eliminated = true;
+      toast("💀 انقنصت وتم إقصاؤك! هلا بتتفرج على زملائك 👀");
+      $("spectateBtn").style.display = "block";
+      fireBtn.disabled = true;
+      fireBtn.innerHTML = "💀 تم<br>إقصاؤك";
+      spectateNext();
+    } else if (msg.team === enemyTeam()) {
+      toast("💀 زميلك انقنص وتم إقصاؤه!");
+    }
   } else if (msg.type === "lobby") {
     const me = (msg.players || []).find(pl => pl.id === myNetId);
     if (me) {
@@ -1623,6 +1716,7 @@ function handleNetMsg(msg) {
     if (waitingFriend) {
       friendArrived();
       const me = (msg.players || []).find(pl => pl.id === myNetId);
+      if (msg.time) ROUND_TIME = msg.time;
       startRound(msg.seed, false, { team: me ? me.team : myTeam, sizes: msg.sizes });
     }
   } else if (msg.type === "hit") {
@@ -1713,8 +1807,9 @@ async function hostGame() {
   enterRoom("⏳ إنت بالغرفة — ابعت الرابط لصديقك، وزر الإطلاق معلّق لحد ما يدخل");
   $("inviteLink").value = inviteLink(roomCode);
   netStatus("بنجهّز الاتصال…");
+  $("timePick").style.display = "block";
   connectRoom(() => {
-    netStatus("الغرفة جاهزة ✅ ابعت الرابط لأصحابك (لحد 3 ضد 3)، وبس يدخلوا اكبس «ابدأ المعركة».");
+    netStatus("الغرفة جاهزة ✅ ابعت الرابط لأصحابك (لحد 3 ضد 3). اكبس على أي شباك أو سطح لتختار مكانك، وبس يدخلوا اكبس «ابدأ المعركة».");
   });
 }
 async function joinGame(code) {
@@ -1745,6 +1840,58 @@ $("soloBtn").addEventListener("click", async () => {
 });
 $("inviteBtn").addEventListener("click", () => { hostRetries = 0; hostGame(); });
 $("startBattleBtn").addEventListener("click", () => hostStartBattle());
+document.querySelectorAll(".timeBtn").forEach(b => b.addEventListener("click", () => {
+  hostRoundTime = parseInt(b.dataset.t, 10);
+  document.querySelectorAll(".timeBtn").forEach(x => x.style.outline = "");
+  b.style.outline = "3px solid #e0a458";
+  toast("وقت اللعبة: " + (hostRoundTime / 60) + " دقيقة ⏱️");
+}));
+function spectateNext() {
+  const mates = Object.values(remotePlayers).filter(pl => pl.team === myTeam && pl.alive && pl.spot);
+  if (!mates.length) { toast("ما ضل زملاء أحياء تتفرج عليهم"); return; }
+  spectateIdx = (spectateIdx + 1) % mates.length;
+  heading = spotBearing(mates[spectateIdx].spot);
+  toast("👀 بتتفرج من مكان زميلك رقم " + (spectateIdx + 1));
+}
+$("spectateBtn").addEventListener("click", spectateNext);
+$("hideBtn").addEventListener("click", () => {
+  if (eliminated) return;
+  myHidden = !myHidden;
+  $("hideBtn").textContent = myHidden ? "👀 اطلع من الاختباء" : "🙈 اختباء";
+  toast(myHidden ? "اختفيت 🙈 هلا بتقدر تغيّر مكانك: اكبس على أي شباك أو سطح" : "طلعت من الاختباء 👀");
+  sendPresence();
+});
+// اختيار المكان: كبسة على شباك/سطح مبنى (قبل البداية أو أثناء الاختباء)
+let tapStart = null;
+canvas.addEventListener("pointerdown", e => { tapStart = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+canvas.addEventListener("pointerup", e => {
+  if (!tapStart || mode === "solo" || state !== "playing") return;
+  const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+  tapStart = null;
+  if (moved > 14) return;                       // سحب للتصويب، مش كبسة اختيار
+  if (!waitingFriend && !myHidden) return;      // تغيير المكان بس قبل البداية أو بالاختباء
+  const nowS = performance.now() / 1000;
+  if (!waitingFriend && nowS - lastMoveAt < 10) {
+    toast("استنى " + Math.ceil(10 - (nowS - lastMoveAt)) + " ثواني قبل تغيير مكانك مرة ثانية ⏳");
+    return;
+  }
+  // أقرب مبنى لاتجاه الكبسة
+  const tapBearing = wrapAngle(heading + (e.clientX - W / 2) / (pxPerDeg() * zoom()));
+  let bestB = 0, bestD = 1e9;
+  for (let i = 0; i < 30; i++) {
+    const d = Math.abs(angleDiff(i * 12 + ((i * 37) % 5), tapBearing));
+    if (d < bestD) { bestD = d; bestB = i; }
+  }
+  const horizon = H * 0.60 - pitch * pxPerDeg() * 0.9;
+  const bh = (70 + ((bestB * 137) % 130)) * heightFactor();
+  const relY = (e.clientY - (horizon - bh)) / Math.max(bh, 1);
+  const row = relY < 0.02 ? -1 : Math.max(0, Math.min(4, Math.floor(relY / 0.2)));
+  const col = Math.max(0, Math.min(2, Math.floor(((e.clientX / W) % 0.34) / 0.12)));
+  mySpot = { b: bestB, r: row, c: col };
+  if (!waitingFriend) lastMoveAt = nowS;
+  toast(row < 0 ? "مكانك: فوق سطح المبنى 🏠" : "مكانك: داخل المبنى عند الشباك 🪟");
+  sendPresence();
+});
 $("localHostBtn").addEventListener("click", async () => {
   if (!window.FalconBridge) { toast("الغرفة المحلية بتشتغل من التطبيق بس 📱"); return; }
   const ip = FalconBridge.startServer();
@@ -1754,6 +1901,7 @@ $("localHostBtn").addEventListener("click", async () => {
   startRound(Math.floor(Math.random() * 1e9), true);
   enterRoom("📶 سيرفرك المحلي شغال — خلي صاحبك يتصل بنقطة اتصالك ويكتب رقم السيرفر هاد بالتطبيق");
   $("inviteLink").value = ip;
+  $("timePick").style.display = "block";
   netStatus("رقم السيرفر: " + ip + " — أصحابك بيكتبوا هاد الرقم بخانة الغرفة المحلية وبيكبسوا ادخل (لحد 3 ضد 3)، وبس يدخلوا اكبس «ابدأ المعركة».");
   connectRoom(() => {});
 });

@@ -230,6 +230,12 @@
     <button class="btn-main" id="soloBtn">🎯 العب مفرد</button>
     <button class="btn-duel" id="inviteBtn">⚔️ دعوة صديق — واحد ضد واحد</button>
     <button class="btn-duel" id="joinBtn">⚔️ انضم لغرفة صديقك</button>
+    <button class="btn-duel" id="localHostBtn">📶 غرفة محلية — أنشئ سيرفر (بدون نت)</button>
+    <div style="display:flex;gap:8px">
+      <input id="localIp" inputmode="decimal" placeholder="رقم السيرفر مثال 192.168.43.1"
+        style="flex:1;padding:12px;border-radius:12px;border:1px solid #555;background:#1a211a;color:#fff;font-size:16px;text-align:center">
+      <button class="btn-duel" id="localJoinBtn" style="flex:1">📶 ادخل الغرفة المحلية</button>
+    </div>
     <p class="note">الكاميرا اختيارية وتُستخدم كخلفية فقط على جهازك، ولا تُحفظ أو تُرسل أي صورة. اللعب الثنائي يتصل مباشرة بين التلفونين.</p>
   </div>
 </div>
@@ -1471,7 +1477,7 @@ const BROKERS = [
   "wss://test.mosquitto.org:8081/mqtt"
 ];
 let ntfySource = null;
-const RELAY = new URLSearchParams(location.search).get("relay") ||
+let RELAY = new URLSearchParams(location.search).get("relay") ||
   "https://falcon-eye-relay.netlify.app";
 let relayAfter = 0, relayTimer = null;
 function relayPoll(onReady) {
@@ -1683,6 +1689,35 @@ $("soloBtn").addEventListener("click", async () => {
   startRound(Math.floor(Math.random() * 1e9));
 });
 $("inviteBtn").addEventListener("click", () => { hostRetries = 0; hostGame(); });
+$("localHostBtn").addEventListener("click", async () => {
+  if (!window.FalconBridge) { toast("الغرفة المحلية بتشتغل من التطبيق بس 📱"); return; }
+  const ip = FalconBridge.startServer();
+  RELAY = "http://127.0.0.1:8765";
+  mode = "host"; roomCode = "LOCAL1";
+  await ensureCamera();
+  startRound(Math.floor(Math.random() * 1e9), true);
+  enterRoom("📶 سيرفرك المحلي شغال — خلي صاحبك يتصل بنقطة اتصالك ويكتب رقم السيرفر هاد بالتطبيق");
+  $("inviteLink").value = ip;
+  netStatus("رقم السيرفر: " + ip + " — صاحبك بيكتب هاد الرقم بخانة الغرفة المحلية وبيكبس ادخل، وبيتفك زر الإطلاق وبتبدأ المعركة.");
+  connectRoom(() => {});
+});
+$("localJoinBtn").addEventListener("click", async () => {
+  const ip = $("localIp").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  if (!ip) { toast("اكتب رقم السيرفر اللي عطاك إياه صاحبك 📶"); return; }
+  RELAY = "http://" + (ip.includes(":") ? ip : ip + ":8765");
+  mode = "guest"; roomCode = "LOCAL1";
+  await ensureCamera();
+  startRound(Math.floor(Math.random() * 1e9), true);
+  enterRoom("📶 دخلت الغرفة المحلية — زر الإطلاق معلّق لحد ما تبدأ المعركة");
+  $("inviteLink").value = ip;
+  netStatus("بنتصل بسيرفر صاحبك المحلي… تأكد إنك متصل بنقطة اتصاله.");
+  connectRoom(() => {
+    netStatus("وصلنا للسيرفر ✅ بنبدأ المعركة…");
+    sendNet({ type: "ready" });
+    clearInterval(readyTimer);
+    readyTimer = setInterval(() => { if (waitingFriend) sendNet({ type: "ready" }); }, 2000);
+  });
+});
 $("joinBtn").addEventListener("click", () => {
   const code = new URLSearchParams(location.search).get("room");
   if (code) joinGame(code.toUpperCase());

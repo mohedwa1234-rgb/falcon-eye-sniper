@@ -1469,6 +1469,28 @@ const BROKERS = [
   "wss://test.mosquitto.org:8081/mqtt"
 ];
 let ntfySource = null;
+const RELAY = new URLSearchParams(location.search).get("relay") ||
+  "https://falcon-eye-relay.onrender.com";
+let relayAfter = 0, relayTimer = null;
+function relayPoll(onReady) {
+  clearInterval(relayTimer);
+  relayAfter = 0;
+  const tick = async () => {
+    try {
+      const r = await fetch(RELAY + "/room/" + roomCode.toLowerCase() +
+        "/msgs?after=" + relayAfter, { cache: "no-store" });
+      if (!r.ok) return;
+      const data = await r.json();
+      relayAfter = data.next;
+      onReady();
+      (data.msgs || []).forEach(body => {
+        try { handleNetMsg(JSON.parse(body)); } catch (e) {}
+      });
+    } catch (e) {}
+  };
+  tick();
+  relayTimer = setInterval(tick, 800);
+}
 function ntfyTopic() { return "falcon-eye-sniper-room-" + roomCode.toLowerCase(); }
 let readyTimer = null, seenMsgs = new Set();
 function makeRoomCode() {
@@ -1478,7 +1500,7 @@ function makeRoomCode() {
   return code;
 }
 function inviteLink(code) {
-  return location.href.split(/[?#]/)[0] + "?room=" + code + "&v=6";
+  return location.href.split(/[?#]/)[0] + "?room=" + code + "&v=7";
 }
 function roomTopic() { return "falcon-eye-sniper/room/" + roomCode.toLowerCase(); }
 function netStatus(msg) { $("netStatus").textContent = msg; }
@@ -1494,6 +1516,7 @@ function leaveRoom() {
   clearInterval(readyTimer);
   if (netClient) { try { netClient.end(true); } catch (e) {} netClient = null; }
   if (ntfySource) { try { ntfySource.close(); } catch (e) {} ntfySource = null; }
+  clearInterval(relayTimer);
   mode = "solo"; state = "menu";
   $("roomScreen").style.display = "none";
   $("waitBanner").style.display = "none";
@@ -1516,6 +1539,10 @@ function sendNet(obj) {
   // قناة احتياطية عبر HTTPS عادي إذا حُجبت المنافذ الأخرى
   try {
     fetch("https://ntfy.sh/" + ntfyTopic(), { method: "POST", body, keepalive: true }).catch(() => {});
+    fetch(RELAY + "/room/" + roomCode.toLowerCase() + "/msg", {
+      method: "POST", body, keepalive: true,
+      headers: { "Content-Type": "application/json" }
+    }).catch(() => {});
   } catch (e) {}
 }
 function connectNtfy(onReady) {
@@ -1533,7 +1560,7 @@ function connectNtfy(onReady) {
   } catch (e) {}
 }
 function hostStartBattle() {
-  if (mode !== "host" || state === "playing") return;
+  if (mode !== "host" || !waitingFriend) return;
   friendArrived();
   const seed = Math.floor(Math.random() * 1e9);
   sendNet({ type: "start", seed });
@@ -1550,7 +1577,7 @@ function handleNetMsg(msg) {
   if (msg.type === "ready") {
     if (mode === "host") { netStatus("صديقك وصل! بنبدأ المعركة…"); hostStartBattle(); }
   } else if (msg.type === "start") {
-    if (state !== "playing") { friendArrived(); startRound(msg.seed); }
+    if (waitingFriend) { friendArrived(); startRound(msg.seed); }
   } else if (msg.type === "hit") {
     oppHits = msg.hits; updateHud();
     toast("خصمك أصاب جندياً! (" + oppHits + "/" + TOTAL_SOLDIERS + ")");
@@ -1581,7 +1608,9 @@ function checkRematch() {
 }
 function connectRoom(onReady) {
   let readyFired = false;
-  const fireReady = () => { if (!readyFired) { readyFired = true; onReady(); } };
+  const readyCb = onReady;
+  const fireReady = () => { if (!readyFired) { readyFired = true; readyCb(); } };
+  relayPoll(fireReady);
   connectNtfy(fireReady);
   if (typeof mqtt === "undefined") return;
   onReady = fireReady;

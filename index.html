@@ -6,6 +6,8 @@
 <title>عين الصقر — قنّاص المسافة</title>
 <meta name="description" content="لعبة قنص من مسافة على الجوال: 15 جندياً في 60 ثانية، فردي وواحد ضد واحد بدعوة صديق.">
 <link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#10160f">
 <meta property="og:type" content="website">
 <meta property="og:title" content="عين الصقر — قنّاص المسافة">
 <meta property="og:description" content="15 جندياً في 60 ثانية. العب فردي أو ادعُ صديقك لواحد ضد واحد.">
@@ -1760,6 +1762,11 @@ window.__falconTest = {
   getSoldiers: () => soldiers,
   setBreathHeld: v => { breathHeld = v; }
 };
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 </script>
 </body>
 </html>

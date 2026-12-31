@@ -118,6 +118,12 @@
   #endScreen{display:none}
   #camMsg{color:#ffb59d;font-size:14px;min-height:20px;margin:0 0 6px}
   #roomScreen{display:none}
+  #waitBanner{position:fixed;top:calc(64px + env(safe-area-inset-top));right:50%;
+    transform:translateX(50%);z-index:8;width:min(94vw,440px);display:none;
+    background:var(--panel);border:1px solid var(--amber);border-radius:18px;
+    padding:12px 14px;text-align:center;box-shadow:0 10px 34px rgba(0,0,0,.6)}
+  #waitBanner .ttl{font-weight:900;font-size:17px;margin-bottom:8px}
+  #fireBtn.waiting{background:#5a5548;opacity:.75}
   .room-players{display:flex;gap:10px;margin:0 0 14px}
   .room-slot{flex:1;background:rgba(255,255,255,.06);border:1px solid var(--line);
     border-radius:16px;padding:14px 8px;font-weight:800;line-height:1.7}
@@ -175,6 +181,18 @@
   <div class="hud-box" id="ammoBox"><div class="label">الذخيرة</div><div class="value" id="ammoVal"></div></div>
 </div>
 
+<div id="waitBanner"><div class="ttl" id="waitTitle">⏳ بانتظار صديقك… زر الإطلاق معلّق لحد ما يدخل</div>
+    <div id="invitePanel">
+      <div class="ttl">رابط دعوة صديقك</div>
+      <input id="inviteLink" readonly>
+      <div class="invite-btns">
+        <button id="shareBtn">📤 مشاركة الرابط</button>
+        <button id="copyBtn">📋 نسخ الرابط</button>
+      </div>
+      <div id="netStatus"></div>
+    </div>
+</div>
+
 <div id="rangefinder"></div>
 <div id="toast"></div>
 
@@ -221,15 +239,6 @@
     <div class="room-players">
       <div class="room-slot ready"><span class="who">🎯</span>إنت<br>داخل الغرفة ✅</div>
       <div class="room-slot waiting" id="friendSlot"><span class="who">⏳</span>صديقك<br>بانتظار دخوله…</div>
-    </div>
-    <div id="invitePanel">
-      <div class="ttl">رابط دعوة صديقك</div>
-      <input id="inviteLink" readonly>
-      <div class="invite-btns">
-        <button id="shareBtn">📤 مشاركة الرابط</button>
-        <button id="copyBtn">📋 نسخ الرابط</button>
-      </div>
-      <div id="netStatus"></div>
     </div>
     <button class="btn-ghost" id="leaveRoomBtn">🚪 اطلع من الغرفة</button>
   </div>
@@ -290,6 +299,7 @@ let soldiers = [];
 let reloading = false, boltUntil = 0;
 let breathHeld = false, breath = 100, breathLocked = false;
 let flashUntil = 0, tracer = null, shakeUntil = 0, hitMarkUntil = 0;
+let waitingFriend = false;
 let health = 100, enemyTracer = null, damageFlashUntil = 0, nextEnemyShotAt = 0, lastDamageAt = -99;
 let toastTimer = null;
 let bulletStart = 0, bulletShooter = null, pendingEnd = null;
@@ -1108,7 +1118,7 @@ function frame(ts) {
   if (state === "bullet") { drawBulletScene(ts); return; }
   if (state !== "playing") { drawScene(now); return; }
 
-  timeLeft -= dt;
+  if (!waitingFriend) timeLeft -= dt;
   if (timeLeft <= 0) {
     timeLeft = 0; updateHud();
     finishLocal("time");
@@ -1124,7 +1134,7 @@ function frame(ts) {
   breathFill.style.background = breathLocked ? "#c0392b" : "#e0a458";
 
   soldiers.forEach(s => updateSoldier(s, dt, now));
-  if (now >= nextEnemyShotAt) enemyFire(now);
+  if (!waitingFriend && now >= nextEnemyShotAt) enemyFire(now);
   if (state !== "playing") return;
 
   let shX = 0, shY = 0;
@@ -1212,7 +1222,7 @@ exitScopeBtn.addEventListener("click", e => {
 
 /* ---------- الإطلاق ---------- */
 function fire() {
-  if (state !== "playing") return;
+  if (state !== "playing" || waitingFriend) return;
   const nowMs = performance.now();
   if (reloading || nowMs < boltUntil) return;
   if (ammo <= 0) { sndEmpty(); toast("الذخيرة خالصة — عبّئ 🔄"); return; }
@@ -1306,7 +1316,7 @@ window.addEventListener("keydown", e => {
 });
 
 /* ---------- بدء الجولة ونهايتها ---------- */
-function startRound(seed) {
+function startRound(seed, waiting) {
   initAudio();
   score = 0; hits = 0; shots = 0; ammo = MAG_SIZE;
   health = 100; enemyTracer = null; damageFlashUntil = 0;
@@ -1320,15 +1330,21 @@ function startRound(seed) {
   heading = 0; pitch = 6;
   soldiers = spawnSoldiers(seed || Math.floor(Math.random() * 1e9));
   state = "playing";
+  waitingFriend = !!waiting;
   $("startScreen").style.display = "none";
   $("endScreen").style.display = "none";
   $("roomScreen").style.display = "none";
+  if (!waitingFriend) $("waitBanner").style.display = "none";
   hud.style.display = "flex";
   controls.style.display = "flex";
   oppBox.style.display = mode === "solo" ? "none" : "block";
-  fireBtn.disabled = false; reloading = false;
+  reloading = false;
+  fireBtn.disabled = waitingFriend;
+  fireBtn.classList.toggle("waiting", waitingFriend);
+  fireBtn.innerHTML = waitingFriend ? "⏳ بانتظار<br>صديقك" : "إطلاق<br>نار";
   updateHud();
-  toast(mode === "solo" ? "اصطد الـ15 جندياً حولك 🎯" : "بدأت المعركة! اصطد جنود خصمك ⚔️");
+  if (!waitingFriend)
+    toast(mode === "solo" ? "اصطد الـ15 جندياً حولك 🎯" : "بدأت المعركة! اصطد جنود خصمك ⚔️");
 }
 
 function finishLocal(reason) {
@@ -1469,9 +1485,10 @@ function netStatus(msg) { $("netStatus").textContent = msg; }
 function enterRoom(tag) {
   $("startScreen").style.display = "none";
   $("endScreen").style.display = "none";
-  $("roomScreen").style.display = "flex";
+  $("roomScreen").style.display = "none";
+  $("waitBanner").style.display = "block";
   $("invitePanel").style.display = "block";
-  if (tag) $("roomTag").textContent = tag;
+  if (tag) $("waitTitle").textContent = tag;
 }
 function leaveRoom() {
   clearInterval(readyTimer);
@@ -1479,7 +1496,9 @@ function leaveRoom() {
   if (ntfySource) { try { ntfySource.close(); } catch (e) {} ntfySource = null; }
   mode = "solo"; state = "menu";
   $("roomScreen").style.display = "none";
+  $("waitBanner").style.display = "none";
   $("invitePanel").style.display = "none";
+  waitingFriend = false;
   $("startScreen").style.display = "flex";
 }
 function friendArrived() {
@@ -1567,55 +1586,53 @@ function connectRoom(onReady) {
   if (typeof mqtt === "undefined") return;
   onReady = fireReady;
   if (netClient) { try { netClient.end(true); } catch (e) {} netClient = null; }
-  let idx = 0, settled = false;
-  const tryBroker = () => {
-    if (idx >= BROKERS.length) {
-      netStatus("ما قدرنا نوصل لخدمة الغرف. تأكد من الإنترنت وجرّب مرة ثانية، أو العب مفرد.");
-      return;
-    }
-    const client = mqtt.connect(BROKERS[idx], {
+  let settled = false;
+  const clients = [];
+  BROKERS.forEach(url => {
+    const client = mqtt.connect(url, {
       clientId: "falcon-" + myNetId + "-" + Math.floor(Math.random() * 1e6),
-      connectTimeout: 7000, reconnectPeriod: 0, clean: true
+      connectTimeout: 9000, reconnectPeriod: 3000, clean: true
     });
-    netClient = client;
-    const failTimer = setTimeout(() => {
-      if (!settled) { try { client.end(true); } catch (e) {} idx++; tryBroker(); }
-    }, 5500);
+    clients.push(client);
     client.on("connect", () => {
       client.subscribe(roomTopic(), { qos: 1 }, err => {
-        if (err) { clearTimeout(failTimer); idx++; tryBroker(); return; }
+        if (err || settled) return;
         settled = true;
-        clearTimeout(failTimer);
+        netClient = client;
+        clients.forEach(c => { if (c !== client) { try { c.end(true); } catch (e) {} } });
         onReady();
       });
     });
     client.on("message", (topic, payload) => {
       try { handleNetMsg(JSON.parse(payload.toString())); } catch (e) {}
     });
-    client.on("error", () => {
-      if (!settled) { clearTimeout(failTimer); try { client.end(true); } catch (e) {} idx++; tryBroker(); }
-    });
-  };
-  tryBroker();
+    client.on("error", () => {});
+  });
+  setTimeout(() => {
+    if (!settled && state === "playing" && waitingFriend)
+      netStatus("لسا بنحاول نوصل… خليك فاتح الشاشة وتأكد من الإنترنت، الاتصال بيكمل لحاله.");
+  }, 12000);
 }
 async function hostGame() {
   mode = "host";
   roomCode = makeRoomCode();
-  enterRoom("إنت داخل الغرفة، ابعت الرابط لصديقك من هون وضل فاتح هاي الشاشة");
-  $("inviteLink").value = inviteLink(roomCode);
-  netStatus("بنجهّز الغرفة…");
   await ensureCamera();
+  startRound(Math.floor(Math.random() * 1e9), true);   // تدخل الميدان فوراً
+  enterRoom("⏳ إنت بالغرفة — ابعت الرابط لصديقك، وزر الإطلاق معلّق لحد ما يدخل");
+  $("inviteLink").value = inviteLink(roomCode);
+  netStatus("بنجهّز الاتصال…");
   connectRoom(() => {
-    netStatus("الغرفة جاهزة ✅ ابعت الرابط لصديقك من هون وضل فاتح هاي الشاشة، وبس يفتح الرابط بيدخل وبتبدأ المعركة لحالها.");
+    netStatus("الغرفة جاهزة ✅ ابعت الرابط لصديقك، وبس يضغطه بيدخل وبيتفك زر الإطلاق وبتبدأ المعركة.");
   });
 }
 async function joinGame(code) {
   mode = "guest";
   roomCode = code;
-  enterRoom("إنت داخل غرفة صديقك، بنوصلك فيه وبتبدأ المعركة لحالها");
+  await ensureCamera();
+  startRound(Math.floor(Math.random() * 1e9), true);   // تدخل الميدان فوراً
+  enterRoom("⏳ دخلت غرفة صديقك — زر الإطلاق معلّق لحد ما تبدأ المعركة");
   $("inviteLink").value = inviteLink(code);
   netStatus("بنتصل بغرفة صديقك…");
-  await ensureCamera();
   connectRoom(() => {
     friendArrived();
     netStatus("وصلت الغرفة ✅ بنستنى صديقك يبدأ المعركة…");

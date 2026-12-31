@@ -348,7 +348,7 @@ function spotSoldier(spot) {
   };
 }
 function sendPresence() {
-  if (mode !== "solo") sendNet({ type: "presence", team: myTeam, spot: mySpot, hidden: myHidden, alive: !eliminated });
+  if (mode !== "solo") sendNet({ type: "presence", team: myTeam, spot: mySpot, hidden: myHidden, alive: !eliminated, heading, pitch });
 }
 function drawRemotePlayers(now) {
   for (const id in remotePlayers) {
@@ -358,12 +358,7 @@ function drawRemotePlayers(now) {
     const pr = project(fake);
     if (pr.x < -120 || pr.x > W + 120) continue;
     drawSoldier(pr.x, pr.groundY, pr.h * 1.5, 1, 1, fake.pattern, 0);
-    ctx.fillStyle = pl.team === myTeam ? "rgba(90,200,120,0.95)" : "rgba(230,80,60,0.95)";
-    ctx.font = "bold " + Math.max(11, pr.h * 0.42) + "px sans-serif";
-    ctx.textAlign = "center";
-    ctx.beginPath();
-    ctx.arc(pr.x, pr.groundY - pr.h * 1.58, Math.max(5, pr.h * 0.16), 0, Math.PI * 2);
-    ctx.fill();
+    // بدون أي علامات: اللاعب بيبين بشخصه بس
   }
 }
 function teamTotal(team) {
@@ -1197,6 +1192,11 @@ function frame(ts) {
   breathFill.style.width = breath + "%";
   breathFill.style.background = breathLocked ? "#c0392b" : "#e0a458";
 
+  if (eliminated) {
+    const mates = Object.values(remotePlayers).filter(pl => pl.team === myTeam && pl.alive);
+    const cur = mates[spectateIdx % Math.max(mates.length, 1)];
+    if (cur && typeof cur.heading === "number") { heading = cur.heading; pitch = cur.pitch; }
+  }
   soldiers.forEach(s => updateSoldier(s, dt, now));
   if (!waitingFriend && now >= nextEnemyShotAt) enemyFire(now);
   if (state !== "playing") return;
@@ -1210,6 +1210,15 @@ function frame(ts) {
     .sort((a, b) => b.dist - a.dist)
     .forEach(s => drawSoldierTarget(s, now));
   if (mode !== "solo") drawRemotePlayers(now);
+  if (selectedBuilding !== null && (waitingFriend || myHidden)) {
+    const fake = spotSoldier({ b: selectedBuilding, r: 2, c: 1 });
+    const pr = project(fake);
+    ctx.strokeStyle = "rgba(255,205,90,0.95)"; ctx.lineWidth = 3;
+    ctx.strokeRect(pr.x - 46 * zoom(), pr.groundY - pr.h * 3.4, 92 * zoom(), pr.h * 3.4);
+    ctx.fillStyle = "rgba(255,205,90,0.95)";
+    ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("اكبس على شباك", pr.x, pr.groundY - pr.h * 3.4 - 10);
+  }
   if (tracer && ts < tracer.until) {
     ctx.strokeStyle = "rgba(255,230,160,0.85)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(W / 2, H); ctx.lineTo(tracer.x, tracer.y); ctx.stroke();
@@ -1454,6 +1463,8 @@ function startRound(seed, waiting, opts) {
     sendPresence();
     setTimeout(sendPresence, 1200);
     setTimeout(sendPresence, 3000);
+    clearInterval(window.__presenceTimer);
+    window.__presenceTimer = setInterval(() => { if (state === "playing" && !eliminated) sendPresence(); }, 1000);
   }
 }
 
@@ -1700,7 +1711,7 @@ function handleNetMsg(msg) {
       sendNet({ type: "lobby", players: lobbyPlayers });
     }
   } else if (msg.type === "presence") {
-    remotePlayers[msg.from] = { team: msg.team, spot: msg.spot, hidden: msg.hidden, alive: msg.alive };
+    remotePlayers[msg.from] = { team: msg.team, spot: msg.spot, hidden: msg.hidden, alive: msg.alive, heading: msg.heading, pitch: msg.pitch };
     if (msg.team) playerTeam[msg.from] = msg.team;
   } else if (msg.type === "eliminated") {
     if (remotePlayers[msg.target]) remotePlayers[msg.target].alive = false;
@@ -1871,7 +1882,7 @@ $("hideBtn").addEventListener("click", () => {
   sendPresence();
 });
 // اختيار المكان: كبسة على شباك/سطح مبنى (قبل البداية أو أثناء الاختباء)
-let tapStart = null;
+let tapStart = null, selectedBuilding = null;
 canvas.addEventListener("pointerdown", e => { tapStart = { x: e.clientX, y: e.clientY, t: Date.now() }; });
 canvas.addEventListener("pointerup", e => {
   if (!tapStart || mode === "solo" || state !== "playing") return;
@@ -1880,10 +1891,6 @@ canvas.addEventListener("pointerup", e => {
   if (moved > 14) return;                       // سحب للتصويب، مش كبسة اختيار
   if (!waitingFriend && !myHidden) return;      // تغيير المكان بس قبل البداية أو بالاختباء
   const nowS = performance.now() / 1000;
-  if (!waitingFriend && nowS - lastMoveAt < 10) {
-    toast("استنى " + Math.ceil(10 - (nowS - lastMoveAt)) + " ثواني قبل تغيير مكانك مرة ثانية ⏳");
-    return;
-  }
   // أقرب مبنى لاتجاه الكبسة
   const tapBearing = wrapAngle(heading + (e.clientX - W / 2) / (pxPerDeg() * zoom()));
   let bestB = 0, bestD = 1e9;
@@ -1898,6 +1905,17 @@ canvas.addEventListener("pointerup", e => {
   const col = Math.max(0, Math.min(2, Math.floor(((e.clientX / W) % 0.34) / 0.12)));
   const ownSide = myTeam === "A" ? bestB < 15 : bestB >= 15;
   if (!ownSide) { toast("هاي مباني الفريق الثاني 🏠 اختر مكانك من مباني فريقك بالجهة المقابلة"); return; }
+  if (selectedBuilding !== bestB) {
+    selectedBuilding = bestB;
+    heading = spotBearing({ b: bestB, r: 1, c: 1 });
+    toast("اخترت المبنى 🏠 هلا اكبس على الشباك اللي بدك إياه منه، أو على سطحه");
+    return;
+  }
+  if (!waitingFriend && nowS - lastMoveAt < 10) {
+    toast("استنى " + Math.ceil(10 - (nowS - lastMoveAt)) + " ثواني قبل تغيير مكانك مرة ثانية ⏳");
+    return;
+  }
+  selectedBuilding = null;
   mySpot = { b: bestB, r: row, c: col };
   if (!waitingFriend) lastMoveAt = nowS;
   toast(row < 0 ? "مكانك: فوق سطح المبنى 🏠" : "مكانك: داخل المبنى عند الشباك 🪟");

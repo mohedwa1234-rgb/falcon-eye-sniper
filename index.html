@@ -117,6 +117,13 @@
   .stat .cap{font-size:12px;opacity:.75;margin-top:2px}
   #endScreen{display:none}
   #camMsg{color:#ffb59d;font-size:14px;min-height:20px;margin:0 0 6px}
+  #roomScreen{display:none}
+  .room-players{display:flex;gap:10px;margin:0 0 14px}
+  .room-slot{flex:1;background:rgba(255,255,255,.06);border:1px solid var(--line);
+    border-radius:16px;padding:14px 8px;font-weight:800;line-height:1.7}
+  .room-slot .who{font-size:26px;display:block}
+  .room-slot.ready{border-color:rgba(122,200,90,.7);color:#b7e6a2}
+  .room-slot.waiting{opacity:.75}
   #invitePanel{display:none;background:rgba(255,255,255,.06);border:1px solid var(--line);
     border-radius:16px;padding:14px;margin:0 0 14px}
   #invitePanel .ttl{font-weight:900;font-size:16px;margin-bottom:8px}
@@ -203,6 +210,18 @@
     <button class="btn-main" id="soloBtn">🎯 العب مفرد</button>
     <button class="btn-duel" id="inviteBtn">⚔️ دعوة صديق — واحد ضد واحد</button>
     <button class="btn-duel" id="joinBtn">⚔️ انضم لغرفة صديقك</button>
+    <p class="note">الكاميرا اختيارية وتُستخدم كخلفية فقط على جهازك، ولا تُحفظ أو تُرسل أي صورة. اللعب الثنائي يتصل مباشرة بين التلفونين.</p>
+  </div>
+</div>
+
+<div class="screen" id="roomScreen">
+  <div class="card">
+    <h2>⚔️ غرفة واحد ضد واحد</h2>
+    <p class="tag" id="roomTag">إنت داخل الغرفة، ابعت الرابط لصديقك من هون</p>
+    <div class="room-players">
+      <div class="room-slot ready"><span class="who">🎯</span>إنت<br>داخل الغرفة ✅</div>
+      <div class="room-slot waiting" id="friendSlot"><span class="who">⏳</span>صديقك<br>بانتظار دخوله…</div>
+    </div>
     <div id="invitePanel">
       <div class="ttl">رابط دعوة صديقك</div>
       <input id="inviteLink" readonly>
@@ -212,7 +231,7 @@
       </div>
       <div id="netStatus"></div>
     </div>
-    <p class="note">الكاميرا اختيارية وتُستخدم كخلفية فقط على جهازك، ولا تُحفظ أو تُرسل أي صورة. اللعب الثنائي يتصل مباشرة بين التلفونين.</p>
+    <button class="btn-ghost" id="leaveRoomBtn">🚪 اطلع من الغرفة</button>
   </div>
 </div>
 
@@ -1303,6 +1322,7 @@ function startRound(seed) {
   state = "playing";
   $("startScreen").style.display = "none";
   $("endScreen").style.display = "none";
+  $("roomScreen").style.display = "none";
   hud.style.display = "flex";
   controls.style.display = "flex";
   oppBox.style.display = mode === "solo" ? "none" : "block";
@@ -1448,6 +1468,26 @@ function hostStartBattle() {
   startRound(seed);
 }
 function netStatus(msg) { $("netStatus").textContent = msg; }
+function enterRoom(tag) {
+  $("startScreen").style.display = "none";
+  $("endScreen").style.display = "none";
+  $("roomScreen").style.display = "flex";
+  $("invitePanel").style.display = "block";
+  if (tag) $("roomTag").textContent = tag;
+}
+function leaveRoom() {
+  clearInterval(readyTimer);
+  if (peer) { try { peer.destroy(); } catch (e) {} peer = null; conn = null; }
+  mode = "solo"; state = "menu";
+  $("roomScreen").style.display = "none";
+  $("invitePanel").style.display = "none";
+  $("startScreen").style.display = "flex";
+}
+function friendArrived() {
+  const slot = $("friendSlot");
+  slot.className = "room-slot ready";
+  slot.innerHTML = '<span class="who">⚔️</span>صديقك<br>دخل الغرفة ✅';
+}
 function sendNet(obj) {
   if (conn && conn.open) { try { conn.send(obj); } catch (e) { /* تجاهل */ } }
 }
@@ -1497,6 +1537,7 @@ function peerUnavailable() {
   return typeof Peer === "undefined";
 }
 async function hostGame() {
+  enterRoom("إنت داخل الغرفة، ابعت الرابط لصديقك من هون وضل فاتح هاي الشاشة");
   await ensureCamera();
   if (peerUnavailable()) {
     $("invitePanel").style.display = "block";
@@ -1505,7 +1546,7 @@ async function hostGame() {
   }
   mode = "host";
   roomCode = makeRoomCode();
-  $("invitePanel").style.display = "block";
+  enterRoom("إنت داخل الغرفة، ابعت الرابط لصديقك من هون وضل فاتح هاي الشاشة");
   $("inviteLink").value = inviteLink(roomCode);
   netStatus("بنجهّز الغرفة…");
   if (peer) { try { peer.destroy(); } catch (e) {} }
@@ -1515,6 +1556,7 @@ async function hostGame() {
   });
   peer.on("connection", c => {
     setupConn(c);
+    friendArrived();
     netStatus("صديقك وصل! بنبدأ المعركة…");
     c.on("open", () => hostStartBattle());
   });
@@ -1537,7 +1579,7 @@ async function joinGame(code, attempt) {
   }
   mode = "guest";
   roomCode = code;
-  $("invitePanel").style.display = "block";
+  enterRoom("إنت داخل غرفة صديقك، بنوصلك فيه وبتبدأ المعركة لحالها");
   $("inviteLink").value = inviteLink(code);
   netStatus("بنتصل بغرفة صديقك…");
   if (peer) { try { peer.destroy(); } catch (e) {} }
@@ -1548,6 +1590,7 @@ async function joinGame(code, attempt) {
     setupConn(c);
     c.on("open", () => {
       joined = true;
+      friendArrived();
       netStatus("اتصلت بصديقك ✅ المعركة بتبدأ هلا…");
       sendNet({ type: "ready" });
       clearInterval(readyTimer);
@@ -1611,10 +1654,12 @@ $("againBtn").addEventListener("click", () => {
   $("endNote").textContent = oppRematch ? "بنبدأ الجولة الثانية…" : "بانتظار صديقك يوافق على جولة ثانية…";
   checkRematch();
 });
+$("leaveRoomBtn").addEventListener("click", leaveRoom);
 $("menuBtn").addEventListener("click", () => {
   state = "menu"; mode = "solo";
   if (peer) { try { peer.destroy(); } catch (e) {} peer = null; conn = null; }
   $("invitePanel").style.display = "none";
+  $("roomScreen").style.display = "none";
   $("endScreen").style.display = "none";
   $("startScreen").style.display = "flex";
 });
@@ -1624,7 +1669,6 @@ $("menuBtn").addEventListener("click", () => {
   const code = new URLSearchParams(location.search).get("room");
   if (code) {
     $("joinBtn").style.display = "block";
-    $("invitePanel").style.display = "block";
     $("inviteLink").value = inviteLink(code.toUpperCase());
     netStatus("صديقك داعيك لمعركة واحد ضد واحد ⚔️ بنوصلك بالغرفة تلقائياً…");
     setTimeout(() => joinGame(code.toUpperCase()), 400);
@@ -1634,7 +1678,7 @@ $("menuBtn").addEventListener("click", () => {
 /* خطافات اختبار داخلية (لا تظهر للاعب) */
 window.__falconTest = {
   wrapAngle, angleDiff, setZoom, startRound, fire, finishLocal,
-  enemyFire,
+  enemyFire, enterRoom, leaveRoom,
   setHealth: n => { health = n; },
   getState: () => ({ state, mode, hits, oppHits, health, zoom: zoom(),
     soldiers: soldiers.length, alive: soldiers.filter(s => s.alive).length,

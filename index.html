@@ -1478,7 +1478,7 @@ function makeRoomCode() {
   return code;
 }
 function inviteLink(code) {
-  return location.href.split(/[?#]/)[0] + "?room=" + code;
+  return location.href.split(/[?#]/)[0] + "?room=" + code + "&v=6";
 }
 function roomTopic() { return "falcon-eye-sniper/room/" + roomCode.toLowerCase(); }
 function netStatus(msg) { $("netStatus").textContent = msg; }

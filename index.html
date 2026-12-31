@@ -25,40 +25,49 @@
 
   /* ---------- HUD ---------- */
   #hud{position:fixed;top:0;right:0;left:0;display:none;
-    justify-content:space-between;align-items:flex-start;gap:8px;
-    padding:calc(10px + env(safe-area-inset-top)) 12px 0;pointer-events:none;z-index:5}
+    justify-content:space-between;align-items:flex-start;gap:6px;
+    padding:calc(8px + env(safe-area-inset-top)) 10px 0;pointer-events:none;z-index:5}
   .hud-box{background:var(--panel-soft);border:1px solid var(--line);border-radius:14px;
-    padding:6px 14px;text-align:center;min-width:76px}
-  .hud-box .label{font-size:11px;opacity:.75;letter-spacing:.5px}
-  .hud-box .value{font-size:22px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+    padding:5px 10px;text-align:center;min-width:64px;flex:0 1 auto}
+  .hud-box .label{font-size:11px;opacity:.75;letter-spacing:.5px;white-space:nowrap}
+  .hud-box .value{font-size:21px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
   #timerBox.low .value{color:#ff7b6b}
-  #ammoBox .value{letter-spacing:2px;font-size:18px;padding-top:3px}
+  #ammoBox .value{letter-spacing:2px;font-size:17px;padding-top:3px}
+  #oppBox{display:none;border-color:rgba(255,123,107,.55)}
+  #oppBox .value{color:#ffb59d}
 
-  #rangefinder{position:fixed;top:calc(86px + env(safe-area-inset-top));right:50%;
+  #rangefinder{position:fixed;top:calc(128px + env(safe-area-inset-top));right:50%;
     transform:translateX(50%);background:var(--panel-soft);border:1px solid var(--line);
     border-radius:999px;padding:4px 16px;font-size:14px;font-weight:700;display:none;z-index:5;
-    pointer-events:none;font-variant-numeric:tabular-nums}
+    pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}
 
-  #toast{position:fixed;top:22%;right:50%;transform:translateX(50%);z-index:6;
-    font-size:26px;font-weight:900;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.8);
+  #toast{position:fixed;top:24%;right:50%;transform:translateX(50%);z-index:6;
+    font-size:25px;font-weight:900;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.8);
     opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;white-space:nowrap}
   #toast.show{opacity:1}
 
   /* ---------- Controls ---------- */
   #controls{position:fixed;bottom:0;right:0;left:0;display:none;z-index:5;
-    padding:0 14px calc(16px + env(safe-area-inset-bottom));
+    padding:0 14px calc(14px + env(safe-area-inset-bottom));
     justify-content:space-between;align-items:flex-end;gap:10px}
   .ctl-col{display:flex;flex-direction:column;gap:10px;align-items:center}
   button{font-family:inherit;cursor:pointer;border:1px solid var(--line);
     background:var(--panel);color:var(--sand);border-radius:16px;
     font-weight:800;user-select:none;-webkit-user-select:none;touch-action:none}
   button:active{transform:scale(.96)}
-  .btn-small{min-width:92px;padding:14px 10px;font-size:16px}
+  .btn-small{min-width:96px;padding:13px 10px;font-size:16px}
   .btn-small .sub{display:block;font-size:11px;font-weight:600;opacity:.7;margin-top:2px}
-  #zoomBtn{background:var(--olive-dark)}
+  #aimWrap{position:relative;display:flex;flex-direction:column;align-items:center}
+  #aimBtn{background:var(--olive-dark)}
+  /* زر فك التصويب × فوق زر «تصويب» مباشرة */
+  #exitScopeBtn{display:none;position:absolute;bottom:calc(100% + 8px);right:50%;
+    transform:translateX(50%);width:46px;height:46px;border-radius:50%;
+    font-size:24px;line-height:1;background:var(--red);color:#fff;
+    border:2px solid rgba(255,255,255,.65);box-shadow:0 4px 16px rgba(0,0,0,.55);z-index:7}
+  #exitScopeBtn:active{transform:translateX(50%) scale(.94)}
   #breathBtn{position:relative;overflow:hidden}
   #breathFill{position:absolute;bottom:0;right:0;height:5px;background:var(--amber);width:100%}
-  #fireBtn{width:112px;height:112px;border-radius:50%;font-size:21px;line-height:1.25;
+  #fireBtn{width:110px;height:110px;border-radius:50%;font-size:21px;line-height:1.25;
     background:var(--red);border:3px solid rgba(255,255,255,.55);color:#fff;
     box-shadow:0 6px 22px rgba(0,0,0,.55)}
   #fireBtn:disabled{opacity:.45}
@@ -66,26 +75,64 @@
 
   /* ---------- Screens ---------- */
   .screen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
-    background:rgba(8,10,8,.72);padding:20px}
+    background:rgba(8,10,8,.72);padding:16px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:24px;
-    max-width:440px;width:100%;padding:30px 26px;text-align:center;
-    box-shadow:0 18px 50px rgba(0,0,0,.6);max-height:92vh;overflow-y:auto}
-  .card h1{margin:0 0 4px;font-size:40px;font-weight:900;letter-spacing:.5px}
-  .card h2{margin:0 0 14px;font-size:30px;font-weight:900}
-  .card .tag{color:var(--amber);font-weight:700;margin:0 0 18px;font-size:16px}
+    max-width:460px;width:100%;padding:26px 24px;text-align:center;
+    box-shadow:0 18px 50px rgba(0,0,0,.6);max-height:94vh;overflow-y:auto}
+  .card h1{margin:0 0 4px;font-size:38px;font-weight:900;letter-spacing:.5px}
+  .card h2{margin:0 0 12px;font-size:29px;font-weight:900}
+  .card .tag{color:var(--amber);font-weight:700;margin:0 0 16px;font-size:16px}
   .card p{line-height:1.9;font-size:16px;margin:0 0 12px}
   .rules{text-align:right;background:rgba(255,255,255,.05);border-radius:16px;
-    padding:14px 18px;margin:0 0 20px;line-height:2;font-size:15px}
+    padding:12px 16px;margin:0 0 16px;line-height:1.95;font-size:14.5px}
   .rules b{color:var(--amber)}
-  .btn-main{display:block;width:100%;padding:17px;font-size:19px;border-radius:16px;
-    background:var(--olive);border-color:transparent;color:#fff;margin-bottom:12px}
-  .btn-ghost{display:block;width:100%;padding:15px;font-size:17px;border-radius:16px}
-  .note{font-size:13px;opacity:.75;line-height:1.8;margin-top:14px}
-  .stats{display:flex;justify-content:space-around;gap:8px;margin:18px 0 22px}
-  .stat .num{font-size:32px;font-weight:900;color:var(--amber);font-variant-numeric:tabular-nums}
+  .btn-main{display:block;width:100%;padding:16px;font-size:19px;border-radius:16px;
+    background:var(--olive);border-color:transparent;color:#fff;margin-bottom:11px}
+  .btn-duel{display:block;width:100%;padding:16px;font-size:19px;border-radius:16px;
+    background:#8a5a2b;border-color:transparent;color:#fff;margin-bottom:11px}
+  .btn-ghost{display:block;width:100%;padding:14px;font-size:16px;border-radius:16px;margin-bottom:11px}
+  .note{font-size:13px;opacity:.75;line-height:1.8;margin-top:10px}
+  .stats{display:flex;justify-content:space-around;gap:6px;margin:16px 0 20px;flex-wrap:wrap}
+  .stat{min-width:70px}
+  .stat .num{font-size:30px;font-weight:900;color:var(--amber);font-variant-numeric:tabular-nums}
   .stat .cap{font-size:12px;opacity:.75;margin-top:2px}
   #endScreen{display:none}
-  #camMsg{color:#ffb59d;font-size:14px;min-height:22px;margin:0 0 8px}
+  #camMsg{color:#ffb59d;font-size:14px;min-height:20px;margin:0 0 6px}
+  #invitePanel{display:none;background:rgba(255,255,255,.06);border:1px solid var(--line);
+    border-radius:16px;padding:14px;margin:0 0 14px}
+  #invitePanel .ttl{font-weight:900;font-size:16px;margin-bottom:8px}
+  #inviteLink{width:100%;direction:ltr;text-align:left;font-size:13px;padding:11px;
+    border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.35);
+    color:var(--sand);margin-bottom:10px}
+  .invite-btns{display:flex;gap:8px}
+  .invite-btns button{flex:1;padding:12px;font-size:15px;border-radius:12px}
+  #shareBtn{background:var(--olive);color:#fff;border-color:transparent}
+  #netStatus{font-size:14px;line-height:1.8;margin-top:10px;color:var(--amber);min-height:22px}
+  #joinBtn{display:none}
+
+  /* ---------- Landscape (عرضي) ---------- */
+  @media (orientation:landscape){
+    #hud{padding-top:calc(5px + env(safe-area-inset-top))}
+    .hud-box{min-width:58px;padding:3px 9px;border-radius:11px}
+    .hud-box .value{font-size:18px}
+    #rangefinder{top:calc(104px + env(safe-area-inset-top))}
+    #controls{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+    .btn-small{min-width:86px;padding:9px 8px;font-size:14px}
+    .ctl-col{gap:7px}
+    #fireBtn{width:86px;height:86px;font-size:18px}
+    #exitScopeBtn{width:40px;height:40px;font-size:21px}
+    .card{padding:16px 22px}
+    .card h1{font-size:29px}
+    .rules{line-height:1.7;font-size:13.5px;margin-bottom:12px}
+    .btn-main,.btn-duel{padding:12px;font-size:17px;margin-bottom:8px}
+    .btn-ghost{padding:10px;margin-bottom:8px}
+  }
+  @media (orientation:portrait) and (max-width:380px){
+    .hud-box{min-width:56px;padding:4px 7px}
+    .hud-box .value{font-size:18px}
+    #fireBtn{width:98px;height:98px}
+    .btn-small{min-width:86px}
+  }
 </style>
 </head>
 <body>
@@ -94,8 +141,10 @@
 <video id="video" playsinline muted autoplay></video>
 
 <div id="hud">
-  <div class="hud-box"><div class="label">النقاط</div><div class="value" id="scoreVal">0</div></div>
+  <div class="hud-box"><div class="label">جنود أصبتها</div><div class="value" id="hitsVal">0/15</div></div>
+  <div class="hud-box" id="oppBox"><div class="label">إصابات خصمك</div><div class="value" id="oppVal">0/15</div></div>
   <div class="hud-box" id="timerBox"><div class="label">الوقت</div><div class="value" id="timerVal">60</div></div>
+  <div class="hud-box"><div class="label">النقاط</div><div class="value" id="scoreVal">0</div></div>
   <div class="hud-box" id="ammoBox"><div class="label">الذخيرة</div><div class="value" id="ammoVal"></div></div>
 </div>
 
@@ -104,7 +153,10 @@
 
 <div id="controls">
   <div class="ctl-col">
-    <button class="btn-small" id="zoomBtn">🔭 تقريب<span class="sub" id="zoomVal">1x</span></button>
+    <div id="aimWrap">
+      <button id="exitScopeBtn" aria-label="فك التصويب">×</button>
+      <button class="btn-small" id="aimBtn">🎯 تصويب<span class="sub" id="zoomVal">بدون سكوب</span></button>
+    </div>
     <button class="btn-small" id="breathBtn">😮‍💨 احبس نفسك<span class="sub">اضغط مطوّلاً</span><span id="breathFill"></span></button>
   </div>
   <button id="fireBtn">إطلاق<br>نار</button>
@@ -116,40 +168,56 @@
 <div class="screen" id="startScreen">
   <div class="card">
     <h1>عين الصقر</h1>
-    <p class="tag">قنّاص المسافة — نموذج أولي</p>
+    <p class="tag">قنّاص المسافة — النسخة الثانية</p>
     <div class="rules">
-      🎯 اسحب بإصبعك لتحريك التصويب، والأهداف البعيدة صغيرة فقرّب بالسكوب.<br>
-      🔭 زر <b>تقريب</b> يبدّل 1x ‏/ 2x ‏/ 4x ‏/ 8x، وكل ما زاد التقريب زاد اهتزاز يدك.<br>
+      🧭 <b>15 جندياً</b> حولك بكل الاتجاهات <b>360°</b> — اسحب بإصبعك لتدوير التصويب، والبوصلة فوق تدلّك عليهم.<br>
+      🎯 اكبس <b>تصويب</b> للدخول بالسكوب (2x ‏/ 4x ‏/ 8x)، وزر <b>×</b> فوقه لفك التصويب.<br>
       😮‍💨 اضغط <b>احبس نفسك</b> مطوّلاً لتثبيت التصويب لحظة الإطلاق.<br>
-      💥 الإصابة من مسافة أبعد نقاطها أكثر، وإصابة الرأس ضعف النقاط.<br>
-      ⏱️ عندك <b>60 ثانية</b> و5 طلقات بكل تعبئة.
+      ⏱️ عندك <b>60 ثانية</b>: اصطد الـ15 كلهم قبل ما يخلص الوقت، وإلا جندي باقٍ بيطلق عليك!<br>
+      ⚔️ <b>واحد ضد واحد:</b> ادعُ صديقك برابط، وكل واحد يقنص جنود الثاني، والأكثر إصابة بيفوز.
     </div>
     <p id="camMsg"></p>
-    <button class="btn-main" id="startCamBtn">📷 ابدأ بالكاميرا</button>
-    <button class="btn-ghost" id="startNoCamBtn">ابدأ بدون كاميرا</button>
-    <p class="note">الكاميرا اختيارية وتُستخدم كخلفية فقط على جهازك، ولا تُحفظ أو تُرسل أي صورة.</p>
+    <button class="btn-ghost" id="camToggleBtn">📷 الكاميرا: مطفأة</button>
+    <button class="btn-main" id="soloBtn">🎯 العب مفرد</button>
+    <button class="btn-duel" id="inviteBtn">⚔️ دعوة صديق — واحد ضد واحد</button>
+    <button class="btn-duel" id="joinBtn">⚔️ انضم لغرفة صديقك</button>
+    <div id="invitePanel">
+      <div class="ttl">رابط دعوة صديقك</div>
+      <input id="inviteLink" readonly>
+      <div class="invite-btns">
+        <button id="shareBtn">📤 مشاركة الرابط</button>
+        <button id="copyBtn">📋 نسخ الرابط</button>
+      </div>
+      <div id="netStatus"></div>
+    </div>
+    <p class="note">الكاميرا اختيارية وتُستخدم كخلفية فقط على جهازك، ولا تُحفظ أو تُرسل أي صورة. اللعب الثنائي يتصل مباشرة بين التلفونين.</p>
   </div>
 </div>
 
 <div class="screen" id="endScreen">
   <div class="card">
-    <h2>انتهت الجولة</h2>
+    <h2 id="endTitle">انتهت الجولة</h2>
     <p class="tag" id="rankLine"></p>
     <div class="stats">
+      <div class="stat"><div class="num" id="finalHits">0</div><div class="cap">جنود أصبتها</div></div>
+      <div class="stat" id="oppStat"><div class="num" id="finalOpp">0</div><div class="cap">إصابات خصمك</div></div>
       <div class="stat"><div class="num" id="finalScore">0</div><div class="cap">النقاط</div></div>
-      <div class="stat"><div class="num" id="finalHits">0</div><div class="cap">إصابات</div></div>
       <div class="stat"><div class="num" id="finalAcc">0%</div><div class="cap">الدقة</div></div>
     </div>
+    <p class="note" id="endNote"></p>
     <button class="btn-main" id="againBtn">العب مرة ثانية</button>
     <button class="btn-ghost" id="menuBtn">القائمة الرئيسية</button>
   </div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 "use strict";
 /* ============================================================
-   عين الصقر — قنّاص المسافة (نموذج أولي)
+   عين الصقر — قنّاص المسافة (النسخة الثانية)
    لعبة أصلية بالكامل: كل الرسوم والأصوات مولّدة بالكود.
+   15 جندياً حول اللاعب 360°، 60 ثانية، سكوب مع زر فك تصويب،
+   لعب مفرد وواحد ضد واحد عبر PeerJS (WebRTC) برابط دعوة.
    ============================================================ */
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -157,26 +225,37 @@ const video = document.getElementById("video");
 
 const $ = id => document.getElementById(id);
 const hud = $("hud"), controls = $("controls"), toastEl = $("toast");
-const scoreVal = $("scoreVal"), timerVal = $("timerVal"), timerBox = $("timerBox");
+const scoreVal = $("scoreVal"), hitsVal = $("hitsVal"), oppVal = $("oppVal"), oppBox = $("oppBox");
+const timerVal = $("timerVal"), timerBox = $("timerBox");
 const ammoVal = $("ammoVal"), zoomVal = $("zoomVal"), rangefinder = $("rangefinder");
 const fireBtn = $("fireBtn"), reloadBtn = $("reloadBtn"), breathFill = $("breathFill");
+const aimBtn = $("aimBtn"), exitScopeBtn = $("exitScopeBtn");
 
-/* ---------- العالم والحالة ---------- */
-const WORLD_W = 2600, WORLD_H = 1500;
+/* ---------- الثوابت والحالة ---------- */
 const ZOOMS = [1, 2, 4, 8];
-const ROUND_TIME = 60, MAG_SIZE = 5;
+const ROUND_TIME = 60, MAG_SIZE = 5, TOTAL_SOLDIERS = 15;
 
 let W = 0, H = 0, DPR = 1;
-let playing = false, useCamera = false, camStream = null;
-let camX = WORLD_W / 2, camY = 760;          // مركز النظر في العالم
+let state = "menu";               // menu | playing | bullet | ended
+let wantCamera = false, useCamera = false, camStream = null;
+let heading = 0;                  // اتجاه النظر بالدرجات 0..360 (يلتف)
+let pitch = 6;                    // ميلان النظر عمودياً بالدرجات
 let zoomIdx = 0;
 let score = 0, hits = 0, shots = 0, ammo = MAG_SIZE;
 let timeLeft = ROUND_TIME, lastTs = 0;
-let targets = [];
+let soldiers = [];
 let reloading = false, boltUntil = 0;
 let breathHeld = false, breath = 100, breathLocked = false;
 let flashUntil = 0, tracer = null, shakeUntil = 0, hitMarkUntil = 0;
 let toastTimer = null;
+let bulletStart = 0, bulletShooter = null, pendingEnd = null;
+
+/* ---------- الشبكة (واحد ضد واحد) ---------- */
+let mode = "solo";                // solo | host | guest
+let peer = null, conn = null, roomCode = "";
+let oppHits = 0, oppFinish = null, myFinish = null;
+let oppRematch = false, myRematch = false, finishWaitTimer = null;
+let hostRetries = 0;
 
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -186,14 +265,26 @@ function resize() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", () => setTimeout(resize, 60));
 resize();
 
 const zoom = () => ZOOMS[zoomIdx];
-const scale = () => (W / 1050) * zoom();      // بكسل شاشة لكل وحدة عالم
-const w2sx = x => (x - camX) * scale() + W / 2;
-const w2sy = y => (y - camY) * scale() + H / 2;
-const s2wx = px => (px - W / 2) / scale() + camX;
-const s2wy = py => (py - H / 2) / scale() + camY;
+const wrapAngle = a => ((a % 360) + 360) % 360;
+const angleDiff = (a, b) => ((a - b + 540) % 360) - 180;   // -180..180
+const fovDeg = () => (W < H ? 62 : 84);
+const pxPerDeg = () => W / fovDeg();
+const heightFactor = () => Math.max(0.65, Math.min(1.25, H / 700));
+
+/* مولّد عشوائي ببذرة: نفس توزيع الجنود عند اللاعبين */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 /* اهتزاز اليد: يزيد مع التقريب، وينخفض عند حبس النفس */
 function swayOffset(t) {
@@ -212,9 +303,9 @@ function initAudio() {
   }
   if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
 }
-function noiseBurst(dur, freq, gainVal, type) {
+function noiseBurst(dur, freq, gainVal, type, delay) {
   if (!audioCtx) return;
-  const t = audioCtx.currentTime;
+  const t = audioCtx.currentTime + (delay || 0);
   const len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
   const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
   const data = buf.getChannelData(0);
@@ -242,164 +333,340 @@ const sndHit = head => { tone(head ? 1560 : 1040, 0.16, 0.22); tone(head ? 2090 
 const sndReload = () => { noiseBurst(0.05, 2500, 0.25, "bandpass"); noiseBurst(0.05, 1800, 0.3, "bandpass"); setTimeout(() => noiseBurst(0.06, 3000, 0.35, "bandpass"), 650); };
 const sndClick = () => noiseBurst(0.04, 3000, 0.2, "bandpass");
 const sndEmpty = () => tone(220, 0.09, 0.15);
+const sndSlowBullet = () => {
+  noiseBurst(0.5, 700, 0.7);                                   // طلقة بعيدة
+  noiseBurst(1.6, 2600, 0.10, "bandpass", 0.35);               // صفير بطيء
+  noiseBurst(0.35, 500, 0.95, "lowpass", 2.55);                // الارتطام
+  noiseBurst(0.5, 5200, 0.4, "highpass", 2.58);                // تحطم
+};
 
-/* ---------- الأهداف ---------- */
-function spawnTarget() {
-  const dist = Math.round(80 + Math.random() * 320);          // 80–400 متر
-  const h = 9500 / dist;                                      // الحجم يصغر مع المسافة
-  return {
-    x: 180 + Math.random() * (WORLD_W - 360),
-    y: 620 + Math.random() * 430,
-    dist, h,
-    vx: (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 30) * (160 / dist),
-    phase: Math.random() * Math.PI * 2,
-    hideCycle: 3.5 + Math.random() * 4,                       // دورة اختباء/ظهور
-    born: performance.now() / 1000,
-    glintAt: performance.now() / 1000 + 1 + Math.random() * 4
-  };
+/* ---------- الجنود: 15 حول اللاعب بكل الاتجاهات ---------- */
+function spawnSoldiers(seed) {
+  const rnd = mulberry32(seed || 12345);
+  const list = [];
+  for (let i = 0; i < TOTAL_SOLDIERS; i++) {
+    const bearing = wrapAngle(i * (360 / TOTAL_SOLDIERS) + (rnd() - 0.5) * 16);
+    const dist = Math.round(90 + rnd() * 330);                 // 90–420 متر
+    const pattern = [];
+    for (let k = 0; k < 14; k++) pattern.push([rnd(), rnd(), 0.05 + rnd() * 0.09]);
+    list.push({
+      id: i, bearing, dist,
+      drift: (rnd() < 0.5 ? -1 : 1) * (0.25 + rnd() * 0.7) * (170 / dist), // درجات/ثانية
+      phase: rnd() * Math.PI * 2,
+      hideCycle: 3.5 + rnd() * 4,
+      born: performance.now() / 1000 + rnd() * 2,
+      glintAt: performance.now() / 1000 + 1 + rnd() * 5,
+      pattern, alive: true
+    });
+  }
+  return list;
 }
-/* نسبة الظهور: 1 ظاهر كاملاً، تنخفض عند الاختباء خلف الغطاء */
-function exposure(tg, now) {
-  const cyc = (now - tg.born) % tg.hideCycle;
-  const up = tg.hideCycle * 0.55;
+function exposure(s, now) {
+  const cyc = (now - s.born) % s.hideCycle;
+  const up = s.hideCycle * 0.55;
   if (cyc < up - 0.4) return 1;
   if (cyc < up) return 1 - (cyc - (up - 0.4)) / 0.4 * 0.72;
-  if (cyc < tg.hideCycle - 0.4) return 0.28;
-  return 0.28 + (cyc - (tg.hideCycle - 0.4)) / 0.4 * 0.72;
+  if (cyc < s.hideCycle - 0.4) return 0.28;
+  return 0.28 + (cyc - (s.hideCycle - 0.4)) / 0.4 * 0.72;
+}
+/* إسقاط جندي على الشاشة مع التقريب حول المركز */
+function project(s) {
+  const dxDeg = angleDiff(s.bearing, heading);
+  const horizonY = H * 0.60 - pitch * pxPerDeg() * 0.9;
+  const x0 = W / 2 + dxDeg * pxPerDeg();
+  const ground0 = horizonY + (15000 / (s.dist + 70)) * heightFactor();
+  const h0 = Math.max(15, Math.min(60, 5400 / s.dist)) * heightFactor();
+  const z = zoom();
+  return {
+    x: W / 2 + (x0 - W / 2) * z,
+    groundY: H / 2 + (ground0 - H / 2) * z,
+    h: h0 * z, dxDeg
+  };
 }
 
-/* ---------- رسم الخلفية ---------- */
+/* ---------- رسم الخلفية (بانوراما 360 تلتف) ---------- */
 function drawScene(now) {
   if (useCamera && video.readyState >= 2 && video.videoWidth > 0) {
-    // صورة الكاميرا مكبّرة حسب التقريب، مع إزاحة بسيطة مع تحريك النظر
     const z = zoom();
     const cover = Math.max(W / video.videoWidth, H / video.videoHeight) * z;
     const dw = video.videoWidth * cover, dh = video.videoHeight * cover;
-    const panX = (WORLD_W / 2 - camX) * 0.12 * z;
-    const panY = (760 - camY) * 0.12 * z;
+    const panX = Math.sin(heading * Math.PI / 180) * W * 0.10 * z;
+    const panY = -pitch * pxPerDeg() * 0.35 * z;
     ctx.drawImage(video, (W - dw) / 2 + panX, (H - dh) / 2 + panY, dw, dh);
     ctx.fillStyle = "rgba(20,26,18,0.12)";
     ctx.fillRect(0, 0, W, H);
     return;
   }
-  // خلفية مرسومة بالكامل: سماء وجبال ومبانٍ وأرض، بطبقات تتحرك مع النظر
-  const horizon = w2sy(980);
+  const horizon = H * 0.60 - pitch * pxPerDeg() * 0.9;
   const sky = ctx.createLinearGradient(0, 0, 0, Math.max(horizon, 1));
   sky.addColorStop(0, "#a8c4d8"); sky.addColorStop(0.7, "#d9d9c2"); sky.addColorStop(1, "#e8dcc0");
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
 
-  // الشمس
-  const sunX = W * 0.78 - (camX - WORLD_W / 2) * 0.02 * zoom();
-  const sunY = H * 0.16 - (camY - 760) * 0.02 * zoom();
-  ctx.fillStyle = "rgba(255,236,190,0.95)";
-  ctx.beginPath(); ctx.arc(sunX, sunY, 34, 0, Math.PI * 2); ctx.fill();
+  // الشمس عند اتجاه ثابت في العالم
+  const sunDiff = angleDiff(120, heading);
+  if (Math.abs(sunDiff) < fovDeg()) {
+    const sunX = W / 2 + sunDiff * pxPerDeg() * zoom();
+    const sunY = H / 2 + (H * 0.16 - pitch * pxPerDeg() * 0.5 - H / 2) * zoom();
+    ctx.fillStyle = "rgba(255,236,190,0.95)";
+    ctx.beginPath(); ctx.arc(sunX, sunY, 32, 0, Math.PI * 2); ctx.fill();
+  }
 
-  drawRidge(0.10, 900, 130, "#8fa3a8", 7);
-  drawRidge(0.22, 950, 95, "#77875f", 11);
+  drawRidge(900, 120, "#8fa3a8", 7, horizon);
+  drawRidge(950, 85, "#77875f", 11, horizon);
 
-  // مبانٍ بعيدة
-  ctx.fillStyle = "#6d6a5c";
-  for (let i = 0; i < 26; i++) {
-    const bx = i * 170 + ((i * 73) % 60);
-    const bh = 90 + ((i * 137) % 150);
-    const sx = (bx - camX * 0.45 - WORLD_W * 0.275) * scale() + W / 2;
-    const sw = 110 * scale();
-    if (sx + sw < 0 || sx > W) continue;
-    ctx.fillRect(sx, horizon - bh * scale(), sw, bh * scale());
-    ctx.fillStyle = "rgba(240,230,200,0.5)";
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++)
-      ctx.fillRect(sx + (14 + c * 32) * scale(), horizon - (bh - 22 - r * 34) * scale(), 13 * scale(), 17 * scale());
+  // مبانٍ بعيدة موزعة حول اللاعب وتلتف معه
+  for (let i = 0; i < 30; i++) {
+    const bBearing = i * 12 + ((i * 37) % 5);
+    const diff = angleDiff(bBearing, heading);
+    if (Math.abs(diff) > fovDeg() * 0.75) continue;
+    const bh = (70 + ((i * 137) % 130)) * heightFactor();
+    const bw = 5.2 * pxPerDeg();
+    const x0 = W / 2 + diff * pxPerDeg();
+    const z = zoom();
+    const sx = W / 2 + (x0 - W / 2) * z, sw = bw * z;
+    const top = H / 2 + (horizon - bh - H / 2) * z;
+    const bot = H / 2 + (horizon - H / 2) * z;
     ctx.fillStyle = "#6d6a5c";
+    ctx.fillRect(sx - sw / 2, top, sw, bot - top);
+    ctx.fillStyle = "rgba(240,230,200,0.5)";
+    const rows = 4, cols = 3;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if ((i + r * 3 + c) % 3 === 0) continue;
+      ctx.fillRect(sx - sw / 2 + sw * (0.16 + c * 0.28), top + (bot - top) * (0.14 + r * 0.2),
+                   sw * 0.14, (bot - top) * 0.11);
+    }
   }
 
   // الأرض
-  const gnd = ctx.createLinearGradient(0, horizon, 0, H);
+  const gnd = ctx.createLinearGradient(0, Math.min(horizon, H), 0, H);
   gnd.addColorStop(0, "#9a8f66"); gnd.addColorStop(1, "#6f6547");
-  ctx.fillStyle = gnd; ctx.fillRect(0, horizon, W, H - horizon);
+  ctx.fillStyle = gnd; ctx.fillRect(0, Math.max(0, horizon), W, H - Math.max(0, horizon));
   ctx.strokeStyle = "rgba(60,52,34,0.35)"; ctx.lineWidth = 1;
   for (let i = 0; i < 14; i++) {
     const gy = horizon + Math.pow(i / 14, 1.6) * (H - horizon);
+    if (gy < 0 || gy > H) continue;
     ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
   }
-  // صخور وأكياس رمل كغطاء
-  for (let i = 0; i < 18; i++) {
-    const rx = 120 + i * 145 + ((i * 91) % 70);
-    const ry = 1010 + ((i * 53) % 260);
-    const sx = w2sx(rx), sy = w2sy(ry), s = scale();
-    if (sx < -90 || sx > W + 90) continue;
+  // صخور وأكياس رمل حول اللاعب
+  for (let i = 0; i < 20; i++) {
+    const rBearing = i * 18 + ((i * 53) % 9);
+    const diff = angleDiff(rBearing, heading);
+    if (Math.abs(diff) > fovDeg() * 0.8) continue;
+    const depth = 0.25 + ((i * 29) % 10) / 14;
+    const x0 = W / 2 + diff * pxPerDeg();
+    const y0 = horizon + depth * (H - horizon) * 0.85;
+    const z = zoom();
+    const sx = W / 2 + (x0 - W / 2) * z;
+    const sy = H / 2 + (y0 - H / 2) * z;
+    const rw = (26 + depth * 46) * heightFactor() * z;
     ctx.fillStyle = "#7d7460";
-    ctx.beginPath(); ctx.ellipse(sx, sy, 52 * s, 20 * s, 0, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx, sy, rw, rw * 0.38, 0, Math.PI, 0); ctx.fill();
     ctx.fillStyle = "rgba(0,0,0,0.18)";
-    ctx.beginPath(); ctx.ellipse(sx, sy + 3 * s, 52 * s, 7 * s, 0, 0, Math.PI); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx, sy + 3, rw, rw * 0.14, 0, 0, Math.PI); ctx.fill();
   }
 }
-function drawRidge(parallax, baseY, amp, color, seed) {
+function drawRidge(baseY, amp, color, seed, horizon) {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(-4, H);
   for (let px = -4; px <= W + 8; px += 8) {
-    const wx = px / scale() + camX * parallax;
-    const y = baseY - Math.abs(Math.sin(wx * 0.004 + seed)) * amp - Math.sin(wx * 0.013 + seed * 2) * amp * 0.3;
-    ctx.lineTo(px, w2sy(y));
+    const ang = heading + (px - W / 2) / pxPerDeg();
+    const lift = Math.abs(Math.sin(ang * 0.045 + seed)) * amp
+               + Math.sin(ang * 0.13 + seed * 2) * amp * 0.3;
+    const y0 = horizon - lift * heightFactor() + (baseY - 930) * 0.4;
+    const y = H / 2 + (y0 - H / 2) * zoom();
+    ctx.lineTo(px, y);
   }
   ctx.lineTo(W + 4, H);
   ctx.closePath(); ctx.fill();
 }
 
-/* ---------- رسم هدف (قنّاص معادٍ، رسم أصلي بسيط) ---------- */
-function drawTarget(tg, now) {
-  const exp = exposure(tg, now);
-  const s = scale();
-  const cx = w2sx(tg.x), groundY = w2sy(tg.y);
-  const hPx = tg.h * s;
-  if (cx < -80 || cx > W + 80 || groundY < -120 || groundY > H + 120) return;
-  const bob = Math.sin(now * 6 + tg.phase) * hPx * 0.012;
-  const topY = groundY - hPx * exp + bob;
-  const wPx = hPx * 0.34;
-  const dir = tg.vx >= 0 ? 1 : -1;
-
+/* ---------- رسم جندي واقعي بالكود (خوذة وسترة وبندقية وتمويه) ---------- */
+function camoFill(x, y, w, h, pattern, base) {
+  ctx.fillStyle = base;
+  ctx.fillRect(x, y, w, h);
+  const cols = ["rgba(70,82,48,0.85)", "rgba(101,88,58,0.8)", "rgba(46,54,36,0.85)", "rgba(128,118,84,0.7)"];
+  pattern.forEach((p, i) => {
+    ctx.fillStyle = cols[i % cols.length];
+    ctx.beginPath();
+    ctx.ellipse(x + p[0] * w, y + p[1] * h, p[2] * w * 1.6, p[2] * h * 0.9, p[0] * 3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+function drawSoldier(cx, groundY, hPx, dir, exp, pattern, bob) {
+  const wPx = hPx * 0.36;
+  const topY = groundY - hPx * exp;
   // ظل
-  ctx.fillStyle = "rgba(0,0,0,0.28)";
-  ctx.beginPath(); ctx.ellipse(cx, groundY + 2, wPx * 0.85, hPx * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,0.30)";
+  ctx.beginPath(); ctx.ellipse(cx, groundY + 2, wPx * 0.95, hPx * 0.045, 0, 0, Math.PI * 2); ctx.fill();
 
   ctx.save();
   ctx.beginPath();
-  ctx.rect(cx - wPx, topY - hPx * 0.2, wPx * 2, groundY - topY + hPx * 0.2);
+  ctx.rect(cx - wPx * 1.9, topY - hPx * 0.25, wPx * 3.8, groundY - topY + hPx * 0.25);
   ctx.clip();
-  ctx.fillStyle = "#2c2f26";
-  // الساقان
-  ctx.fillRect(cx - wPx * 0.42, groundY - hPx * 0.42, wPx * 0.34, hPx * 0.42);
-  ctx.fillRect(cx + wPx * 0.10, groundY - hPx * 0.42, wPx * 0.34, hPx * 0.42);
-  // الجذع
+
+  const hipY = groundY - hPx * 0.46 + bob;
+  const shoulderY = groundY - hPx * 0.79 + bob;
+  const headR = hPx * 0.105;
+  const headY = groundY - hPx * 0.90 + bob;
+
+  // الساقان: بنطال تمويه وحذاء عسكري وواقي ركبة
+  [-1, 1].forEach(side => {
+    const lx = cx + side * wPx * 0.24 - wPx * 0.17;
+    camoFill(lx, hipY, wPx * 0.34, groundY - hipY - hPx * 0.045, pattern, "#5a6142");
+    ctx.fillStyle = "rgba(38,42,30,0.9)";                       // واقي ركبة
+    ctx.fillRect(lx + wPx * 0.03, groundY - hPx * 0.27, wPx * 0.28, hPx * 0.10);
+    ctx.fillStyle = "#2e2a22";                                  // الحذاء
+    ctx.fillRect(lx - wPx * 0.02, groundY - hPx * 0.05, wPx * 0.42, hPx * 0.05);
+  });
+
+  // الجذع: زي تمويه
+  ctx.save();
   ctx.beginPath();
-  ctx.moveTo(cx - wPx * 0.55, groundY - hPx * 0.40);
-  ctx.lineTo(cx - wPx * 0.42, groundY - hPx * 0.78);
-  ctx.lineTo(cx + wPx * 0.42, groundY - hPx * 0.78);
-  ctx.lineTo(cx + wPx * 0.55, groundY - hPx * 0.40);
+  ctx.moveTo(cx - wPx * 0.58, hipY + hPx * 0.03);
+  ctx.lineTo(cx - wPx * 0.46, shoulderY);
+  ctx.lineTo(cx + wPx * 0.46, shoulderY);
+  ctx.lineTo(cx + wPx * 0.58, hipY + hPx * 0.03);
+  ctx.closePath(); ctx.clip();
+  camoFill(cx - wPx * 0.6, shoulderY - 2, wPx * 1.2, hipY - shoulderY + hPx * 0.06, pattern, "#626b47");
+  // تظليل جانبي
+  const shade = ctx.createLinearGradient(cx - wPx * 0.6, 0, cx + wPx * 0.6, 0);
+  shade.addColorStop(0, "rgba(0,0,0,0.34)");
+  shade.addColorStop(0.45, "rgba(255,255,255,0.10)");
+  shade.addColorStop(1, "rgba(0,0,0,0.40)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(cx - wPx * 0.6, shoulderY - 2, wPx * 1.2, hipY - shoulderY + hPx * 0.06);
+  ctx.restore();
+
+  // السترة الواقية مع جيوب ذخيرة
+  const vestY = shoulderY + hPx * 0.045, vestH = hPx * 0.24;
+  ctx.fillStyle = "#454c34";
+  ctx.beginPath();
+  ctx.moveTo(cx - wPx * 0.44, vestY + vestH);
+  ctx.lineTo(cx - wPx * 0.38, vestY);
+  ctx.lineTo(cx + wPx * 0.38, vestY);
+  ctx.lineTo(cx + wPx * 0.44, vestY + vestH);
   ctx.closePath(); ctx.fill();
-  // الرأس مع خوذة
-  const headR = hPx * 0.115, headY = groundY - hPx * 0.885 + bob * 0.4;
-  ctx.fillStyle = "#3a3e30";
-  ctx.beginPath(); ctx.arc(cx, headY, headR, 0, Math.PI * 2); ctx.fill();
-  ctx.fillRect(cx - headR * 1.25, headY - headR * 0.35, headR * 2.5, headR * 0.4);
-  // البندقية
-  ctx.strokeStyle = "#1d1f1a"; ctx.lineWidth = Math.max(2, hPx * 0.035); ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(cx + dir * wPx * 0.2, groundY - hPx * 0.72);
-  ctx.lineTo(cx + dir * wPx * 1.5, groundY - hPx * 0.80);
+  ctx.strokeStyle = "rgba(20,24,16,0.8)"; ctx.lineWidth = Math.max(1, hPx * 0.008); ctx.stroke();
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+    const px = cx - wPx * 0.33 + c * wPx * 0.24;
+    const py = vestY + vestH * (0.18 + r * 0.42);
+    ctx.fillStyle = r ? "#525c3c" : "#5d6845";
+    ctx.fillRect(px, py, wPx * 0.19, vestH * 0.34);
+    ctx.strokeStyle = "rgba(20,24,16,0.65)";
+    ctx.strokeRect(px, py, wPx * 0.19, vestH * 0.34);
+  }
+  // حزام
+  ctx.fillStyle = "#33301f";
+  ctx.fillRect(cx - wPx * 0.52, hipY - hPx * 0.015, wPx * 1.04, hPx * 0.045);
+
+  // الذراعان ممسكتان بالبندقية
+  ctx.strokeStyle = "#565f3e"; ctx.lineCap = "round";
+  ctx.lineWidth = Math.max(2, hPx * 0.075);
+  ctx.beginPath();  // ذراع خلفية
+  ctx.moveTo(cx - dir * wPx * 0.42, shoulderY + hPx * 0.04);
+  ctx.lineTo(cx - dir * wPx * 0.62, shoulderY + hPx * 0.20);
+  ctx.lineTo(cx + dir * wPx * 0.05, shoulderY + hPx * 0.17);
   ctx.stroke();
+  ctx.beginPath();  // ذراع أمامية
+  ctx.moveTo(cx + dir * wPx * 0.42, shoulderY + hPx * 0.04);
+  ctx.lineTo(cx + dir * wPx * 0.66, shoulderY + hPx * 0.18);
+  ctx.lineTo(cx + dir * wPx * 0.85, shoulderY + hPx * 0.13);
+  ctx.stroke();
+  // قفازات
+  ctx.fillStyle = "#2c2c24";
+  [[cx + dir * wPx * 0.05, shoulderY + hPx * 0.17],
+   [cx + dir * wPx * 0.85, shoulderY + hPx * 0.13]].forEach(p => {
+    ctx.beginPath(); ctx.arc(p[0], p[1], hPx * 0.04, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // البندقية: جسم ومخزن وسكوب وسبطانة وأخمص
+  const gunY = shoulderY + hPx * 0.115;
+  ctx.fillStyle = "#22241f";
+  ctx.save();
+  ctx.translate(cx, gunY);
+  ctx.scale(dir, 1);
+  ctx.fillRect(-wPx * 0.55, -hPx * 0.018, wPx * 1.75, hPx * 0.042);          // الجسم والسبطانة
+  ctx.fillRect(wPx * 1.05, -hPx * 0.012, wPx * 0.5, hPx * 0.02);              // امتداد السبطانة
+  ctx.beginPath();                                                            // الأخمص
+  ctx.moveTo(-wPx * 0.55, -hPx * 0.01);
+  ctx.lineTo(-wPx * 0.95, hPx * 0.055);
+  ctx.lineTo(-wPx * 0.9, hPx * 0.11);
+  ctx.lineTo(-wPx * 0.5, hPx * 0.035);
+  ctx.closePath(); ctx.fill();
+  ctx.fillRect(wPx * 0.08, hPx * 0.02, wPx * 0.17, hPx * 0.11);               // المخزن
+  ctx.fillRect(-wPx * 0.12, hPx * 0.02, wPx * 0.09, hPx * 0.085);             // المقبض
+  ctx.fillRect(wPx * 0.02, -hPx * 0.075, wPx * 0.42, hPx * 0.038);            // السكوب
+  ctx.fillRect(wPx * 0.38, -hPx * 0.082, wPx * 0.09, hPx * 0.052);            // عدسة السكوب
+  ctx.fillStyle = "rgba(140,190,230,0.85)";
+  ctx.fillRect(wPx * 0.44, -hPx * 0.074, wPx * 0.025, hPx * 0.036);
+  ctx.restore();
+
+  // الرقبة والوجه
+  ctx.fillStyle = "#b98a63";
+  ctx.fillRect(cx - headR * 0.38, headY + headR * 0.55, headR * 0.76, headR * 0.75);
+  const face = ctx.createRadialGradient(cx - headR * 0.3, headY - headR * 0.3, headR * 0.2,
+                                        cx, headY, headR * 1.15);
+  face.addColorStop(0, "#d9a878"); face.addColorStop(1, "#a9764f");
+  ctx.fillStyle = face;
+  ctx.beginPath(); ctx.ellipse(cx, headY, headR * 0.88, headR * 1.02, 0, 0, Math.PI * 2); ctx.fill();
+  // لحية خفيفة وظل فك
+  ctx.fillStyle = "rgba(52,38,26,0.55)";
+  ctx.beginPath(); ctx.ellipse(cx, headY + headR * 0.62, headR * 0.72, headR * 0.42, 0, 0, Math.PI); ctx.fill();
+  // نظارة واقية
+  ctx.fillStyle = "rgba(24,30,34,0.92)";
+  ctx.beginPath();
+  ctx.roundRect(cx - headR * 0.82, headY - headR * 0.34, headR * 1.64, headR * 0.52, headR * 0.2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(150,200,235,0.35)";
+  ctx.fillRect(cx - headR * 0.62, headY - headR * 0.28, headR * 0.5, headR * 0.16);
+  // الخوذة بالتمويه مع حافة وحزام ذقن
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, headY - headR * 0.32, headR * 1.12, headR * 0.82, 0, Math.PI, 0);
+  ctx.closePath(); ctx.clip();
+  camoFill(cx - headR * 1.15, headY - headR * 1.2, headR * 2.3, headR * 1.1, pattern, "#5c6444");
+  const hShade = ctx.createLinearGradient(cx - headR, 0, cx + headR, 0);
+  hShade.addColorStop(0, "rgba(0,0,0,0.35)");
+  hShade.addColorStop(0.5, "rgba(255,255,255,0.12)");
+  hShade.addColorStop(1, "rgba(0,0,0,0.42)");
+  ctx.fillStyle = hShade;
+  ctx.fillRect(cx - headR * 1.15, headY - headR * 1.2, headR * 2.3, headR * 1.1);
+  ctx.restore();
+  ctx.fillStyle = "#454c34";
+  ctx.fillRect(cx - headR * 1.22, headY - headR * 0.42, headR * 2.44, headR * 0.2);
+  ctx.strokeStyle = "rgba(30,32,24,0.9)"; ctx.lineWidth = Math.max(1, hPx * 0.01);
+  ctx.beginPath();
+  ctx.moveTo(cx - headR * 0.95, headY - headR * 0.3);
+  ctx.lineTo(cx - headR * 0.55, headY + headR * 0.85);
+  ctx.moveTo(cx + headR * 0.95, headY - headR * 0.3);
+  ctx.lineTo(cx + headR * 0.55, headY + headR * 0.85);
+  ctx.stroke();
+
   ctx.restore();
 
   // غطاء يختبئ خلفه
   if (exp < 0.99) {
     ctx.fillStyle = "#7d7460";
     ctx.beginPath();
-    ctx.ellipse(cx, groundY + hPx * 0.02, wPx * 1.5, hPx * (1 - exp) * 0.62, 0, Math.PI, 0);
+    ctx.ellipse(cx, groundY + hPx * 0.02, wPx * 1.6, hPx * (1 - exp) * 0.66, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,0.16)";
+    ctx.beginPath();
+    ctx.ellipse(cx, groundY + hPx * 0.02, wPx * 1.6, hPx * (1 - exp) * 0.2, 0, 0, Math.PI);
     ctx.fill();
   }
-  // لمعة سكوب العدو أحياناً: تنبيه للاعب
-  if (now > tg.glintAt && now < tg.glintAt + 0.35 && exp > 0.6) {
-    const gx = cx + dir * wPx * 0.9, gy = groundY - hPx * 0.79;
+}
+function drawSoldierTarget(s, now) {
+  const p = project(s);
+  if (p.x < -120 || p.x > W + 120 || p.groundY < -160 || p.groundY > H + 160) return;
+  const exp = exposure(s, now);
+  const bob = Math.sin(now * 6 + s.phase) * p.h * 0.012;
+  const dir = s.drift >= 0 ? 1 : -1;
+  drawSoldier(p.x, p.groundY, p.h, dir, exp, s.pattern, bob);
+  // لمعة سكوب الجندي أحياناً: تنبيه للاعب
+  if (now > s.glintAt && now < s.glintAt + 0.35 && exp > 0.6) {
+    const gx = p.x + dir * p.h * 0.16, gy = p.groundY - p.h * 0.80;
     ctx.strokeStyle = "rgba(255,240,180,0.95)"; ctx.lineWidth = 2;
     const r = 7 + Math.sin(now * 40) * 2;
     ctx.beginPath();
@@ -407,6 +674,45 @@ function drawTarget(tg, now) {
     ctx.moveTo(gx, gy - r); ctx.lineTo(gx, gy + r);
     ctx.stroke();
   }
+}
+
+/* ---------- البوصلة ومؤشر الاتجاه ---------- */
+function drawCompass() {
+  const cw = Math.min(W * 0.74, 540), ch = 32;
+  const x0 = (W - cw) / 2, y0 = W < H ? 84 : 66;
+  ctx.fillStyle = "rgba(16,20,16,0.72)";
+  ctx.beginPath(); ctx.roundRect(x0, y0, cw, ch, 10); ctx.fill();
+  ctx.strokeStyle = "rgba(232,220,192,0.35)"; ctx.lineWidth = 1; ctx.stroke();
+  const pxDeg = cw / 120;                       // البوصلة تعرض 120 درجة
+  const cardinals = [[0, "شمال"], [45, "شمال شرق"], [90, "شرق"], [135, "جنوب شرق"],
+                     [180, "جنوب"], [225, "جنوب غرب"], [270, "غرب"], [315, "شمال غرب"]];
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let d = -60; d <= 60; d += 5) {
+    const ang = wrapAngle(heading + d);
+    const x = W / 2 + d * pxDeg;
+    const major = Math.round(ang) % 45 === 0;
+    ctx.strokeStyle = major ? "rgba(232,220,192,0.9)" : "rgba(232,220,192,0.35)";
+    ctx.beginPath(); ctx.moveTo(x, y0 + ch - (major ? 11 : 6)); ctx.lineTo(x, y0 + ch - 2); ctx.stroke();
+  }
+  ctx.font = "700 11px Tahoma, Arial";
+  cardinals.forEach(([ang, label]) => {
+    const diff = angleDiff(ang, heading);
+    if (Math.abs(diff) > 58) return;
+    ctx.fillStyle = "#e8dcc0";
+    ctx.fillText(label, W / 2 + diff * pxDeg, y0 + 10);
+  });
+  // نقاط حمراء: اتجاهات الجنود الباقين
+  soldiers.filter(s => s.alive).forEach(s => {
+    const diff = angleDiff(s.bearing, heading);
+    if (Math.abs(diff) > 60) return;
+    ctx.fillStyle = "#ff5a47";
+    ctx.beginPath(); ctx.arc(W / 2 + diff * pxDeg, y0 + ch - 7, 3.2, 0, Math.PI * 2); ctx.fill();
+  });
+  // مؤشر المركز
+  ctx.fillStyle = "#e0a458";
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 6, y0 - 1); ctx.lineTo(W / 2 + 6, y0 - 1); ctx.lineTo(W / 2, y0 + 7);
+  ctx.closePath(); ctx.fill();
 }
 
 /* ---------- السكوب وصليب التصويب ---------- */
@@ -424,7 +730,6 @@ function drawScope(now) {
     ctx.beginPath(); ctx.arc(W / 2, H / 2, r, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = "rgba(232,220,192,0.25)"; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(W / 2, H / 2, r - 7, 0, Math.PI * 2); ctx.stroke();
-    // صليب مع نقاط قياس
     ctx.strokeStyle = "rgba(10,10,10,0.92)"; ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(cx - r, cy); ctx.lineTo(cx - 16, cy);
@@ -452,7 +757,6 @@ function drawScope(now) {
   ctx.fillStyle = "#c0392b";
   ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
 
-  // علامة إصابة
   if (now * 1000 < hitMarkUntil) {
     ctx.strokeStyle = "#ffd76a"; ctx.lineWidth = 3.5; ctx.lineCap = "round";
     const d = 13;
@@ -463,7 +767,6 @@ function drawScope(now) {
     ctx.moveTo(cx + d, cy + d); ctx.lineTo(cx + d * 0.35, cy + d * 0.35);
     ctx.stroke();
   }
-  // وميض الإطلاق
   if (now * 1000 < flashUntil) {
     const g = ctx.createRadialGradient(W / 2, H, 10, W / 2, H, Math.min(W, H) * 0.55);
     g.addColorStop(0, "rgba(255,214,130,0.55)");
@@ -473,18 +776,103 @@ function drawScope(now) {
   return { cx, cy };
 }
 
+/* ---------- مشهد الطلقة البطيئة المقربة ---------- */
+const BULLET_SCENE_MS = 3400;
+function drawBulletScene(nowMs) {
+  const p = Math.min(1, (nowMs - bulletStart) / BULLET_SCENE_MS);
+  drawScene(nowMs / 1000);
+  ctx.fillStyle = "rgba(5,5,8,0.55)";
+  ctx.fillRect(0, 0, W, H);
+
+  // الجندي الباقي بصورة مقربة كبيرة يصوّب عليك
+  const s = bulletShooter || soldiers.find(x => x.alive) ||
+    { pattern: [[0.2, 0.3, 0.08], [0.7, 0.6, 0.07], [0.45, 0.15, 0.06]] };
+  const hPx = Math.min(H * 0.92, 640);
+  const cx = W * 0.30, groundY = H * 0.99;
+  drawSoldier(cx, groundY, hPx, 1, 1, s.pattern, 0);
+  const muzzleX = cx + hPx * 0.62, muzzleY = groundY - hPx * 0.795;
+
+  // وميض فوهة البندقية
+  if (p > 0.10 && p < 0.22) {
+    const g = ctx.createRadialGradient(muzzleX, muzzleY, 2, muzzleX, muzzleY, hPx * 0.22);
+    g.addColorStop(0, "rgba(255,240,190,0.98)");
+    g.addColorStop(0.35, "rgba(255,170,70,0.75)");
+    g.addColorStop(1, "rgba(255,140,40,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(muzzleX, muzzleY, hPx * 0.22, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // الطلقة تقترب بحركة بطيئة وتكبر حتى تضرب الشاشة
+  if (p >= 0.14) {
+    const bp = Math.min(1, (p - 0.14) / 0.68);
+    const ease = bp * bp * (3 - 2 * bp);
+    const tx = W * 0.56, ty = H * 0.44;
+    const bx = muzzleX + (tx - muzzleX) * ease;
+    const by = muzzleY + (ty - muzzleY) * ease - Math.sin(ease * Math.PI) * H * 0.03;
+    const br = 3 + ease * ease * Math.min(W, H) * 0.055;
+    // ذيل هوائي
+    const grad = ctx.createLinearGradient(bx - br * 9, by, bx, by);
+    grad.addColorStop(0, "rgba(255,220,150,0)");
+    grad.addColorStop(1, "rgba(255,220,150,0.55)");
+    ctx.strokeStyle = grad; ctx.lineWidth = Math.max(2, br * 0.55); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(bx - br * 9, by + br * 0.4); ctx.lineTo(bx, by); ctx.stroke();
+    // جسم الطلقة
+    const bg = ctx.createRadialGradient(bx - br * 0.3, by - br * 0.3, br * 0.15, bx, by, br);
+    bg.addColorStop(0, "#ffe9b0"); bg.addColorStop(0.55, "#d8a04a"); bg.addColorStop(1, "#7a5416");
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.ellipse(bx, by, br * 1.35, br * 0.8, Math.atan2(ty - muzzleY, tx - muzzleX), 0, Math.PI * 2); ctx.fill();
+  }
+
+  // الارتطام: تشقق الشاشة واحمرار
+  if (p > 0.82) {
+    const ip = (p - 0.82) / 0.18;
+    const ix = W * 0.56, iy = H * 0.44;
+    ctx.strokeStyle = "rgba(255,255,255," + (0.85 * ip) + ")";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 11; i++) {
+      const ang = (i / 11) * Math.PI * 2 + 0.4;
+      const len = (50 + (i * 67) % 130) * ip * heightFactor();
+      ctx.beginPath();
+      ctx.moveTo(ix, iy);
+      ctx.lineTo(ix + Math.cos(ang) * len * 0.55, iy + Math.sin(ang) * len * 0.55);
+      ctx.lineTo(ix + Math.cos(ang + 0.22) * len, iy + Math.sin(ang + 0.22) * len);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(160,20,16," + (0.42 * ip) + ")";
+    ctx.fillRect(0, 0, W, H);
+    if (navigator.vibrate && ip > 0.1 && !drawBulletScene.buzzed) {
+      drawBulletScene.buzzed = true; navigator.vibrate([90, 50, 160]);
+    }
+  }
+
+  ctx.fillStyle = "#fff";
+  ctx.font = "900 " + Math.round(Math.min(34, W * 0.07)) + "px Tahoma, Arial";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.shadowColor = "rgba(0,0,0,0.85)"; ctx.shadowBlur = 12;
+  ctx.fillText("جندي باقٍ أطلق عليك!", W / 2, H * 0.13);
+  ctx.shadowBlur = 0;
+
+  if (p >= 1 && pendingEnd) {
+    const end = pendingEnd; pendingEnd = null;
+    showEnd(end.title, end.rank, end.note);
+  }
+}
+
 /* ---------- الحلقة الرئيسية ---------- */
 function frame(ts) {
   requestAnimationFrame(frame);
   const now = ts / 1000;
   const dt = Math.min(0.05, lastTs ? now - lastTs : 0.016);
   lastTs = now;
-  if (!playing) { drawScene(now); return; }
 
-  // المؤقّت
+  if (state === "bullet") { drawBulletScene(ts); return; }
+  if (state !== "playing") { drawScene(now); return; }
+
   timeLeft -= dt;
-  if (timeLeft <= 0) { timeLeft = 0; updateHud(); endRound(); }
-  // النفس
+  if (timeLeft <= 0) {
+    timeLeft = 0; updateHud();
+    finishLocal("time");
+  }
   if (breathHeld && !breathLocked) {
     breath -= dt * 34;
     if (breath <= 0) { breath = 0; breathLocked = true; }
@@ -495,49 +883,50 @@ function frame(ts) {
   breathFill.style.width = breath + "%";
   breathFill.style.background = breathLocked ? "#c0392b" : "#e0a458";
 
-  // حركة الأهداف
-  for (const tg of targets) {
-    tg.x += tg.vx * dt;
-    if (tg.x < 140 || tg.x > WORLD_W - 140) tg.vx *= -1;
-    if (now > tg.glintAt + 0.4) tg.glintAt = now + 2.5 + Math.random() * 5;
-  }
-  while (targets.length < 4) targets.push(spawnTarget());
+  soldiers.forEach(s => {
+    if (!s.alive) return;
+    s.bearing = wrapAngle(s.bearing + s.drift * dt);
+    if (now > s.glintAt + 0.4) s.glintAt = now + 2.5 + Math.random() * 5;
+  });
 
-  // اهتزاز ارتداد بسيط بعد الإطلاق
   let shX = 0, shY = 0;
   if (ts < shakeUntil) { shX = (Math.random() - 0.5) * 7; shY = -Math.random() * 7; }
   ctx.save();
   ctx.translate(shX, shY);
   drawScene(now);
-  // الأهداف الأبعد أولاً
-  [...targets].sort((a, b) => b.dist - a.dist).forEach(tg => drawTarget(tg, now));
-  // خط الطلقة
+  soldiers.filter(s => s.alive)
+    .sort((a, b) => b.dist - a.dist)
+    .forEach(s => drawSoldierTarget(s, now));
   if (tracer && ts < tracer.until) {
     ctx.strokeStyle = "rgba(255,230,160,0.85)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(W / 2, H); ctx.lineTo(tracer.x, tracer.y); ctx.stroke();
   }
   ctx.restore();
   const aim = drawScope(now);
-  updateRangefinder(aim, now);
+  drawCompass();
+  updateRangefinder(aim);
   updateHud();
 }
 requestAnimationFrame(frame);
 
-function updateRangefinder(aim, now) {
+function updateRangefinder(aim) {
   if (zoom() === 1) { rangefinder.style.display = "none"; return; }
   let best = null, bestD = 90;
-  for (const tg of targets) {
-    const d = Math.hypot(w2sx(tg.x) - aim.cx, w2sy(tg.y - tg.h * 0.55) - aim.cy);
-    if (d < bestD) { bestD = d; best = tg; }
-  }
+  soldiers.filter(s => s.alive).forEach(s => {
+    const p = project(s);
+    const d = Math.hypot(p.x - aim.cx, (p.groundY - p.h * 0.55) - aim.cy);
+    if (d < bestD) { bestD = d; best = s; }
+  });
   if (best) {
-    rangefinder.textContent = "🎯 الهدف على بُعد " + best.dist + " متر";
+    rangefinder.textContent = "🎯 الجندي على بُعد " + best.dist + " متر";
     rangefinder.style.display = "block";
   } else rangefinder.style.display = "none";
 }
 
 function updateHud() {
   scoreVal.textContent = score;
+  hitsVal.textContent = hits + "/" + TOTAL_SOLDIERS;
+  oppVal.textContent = oppHits + "/" + TOTAL_SOLDIERS;
   timerVal.textContent = Math.ceil(timeLeft);
   timerBox.classList.toggle("low", timeLeft <= 10);
   ammoVal.textContent = "▮".repeat(ammo) + "▯".repeat(MAG_SIZE - ammo);
@@ -548,17 +937,35 @@ function toast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1100);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1200);
 }
+
+/* ---------- التصويب والسكوب ---------- */
+function setZoom(idx) {
+  zoomIdx = Math.max(0, Math.min(ZOOMS.length - 1, idx));
+  zoomVal.textContent = zoom() === 1 ? "بدون سكوب" : "سكوب " + zoom() + "x";
+  exitScopeBtn.style.display = zoom() > 1 ? "block" : "none";
+}
+aimBtn.addEventListener("click", () => {
+  // كل ضغطة على «تصويب» تدخل بالسكوب أعمق: 2x ثم 4x ثم 8x
+  setZoom(zoomIdx >= ZOOMS.length - 1 ? ZOOMS.length - 1 : zoomIdx + 1);
+  sndClick();
+});
+exitScopeBtn.addEventListener("click", e => {
+  e.preventDefault(); e.stopPropagation();
+  setZoom(0);                       // فك التصويب والخروج من السكوب
+  sndClick();
+  toast("فكّيت التصويب");
+});
 
 /* ---------- الإطلاق ---------- */
 function fire() {
-  if (!playing) return;
+  if (state !== "playing") return;
   const nowMs = performance.now();
   if (reloading || nowMs < boltUntil) return;
   if (ammo <= 0) { sndEmpty(); toast("الذخيرة خالصة — عبّئ 🔄"); return; }
   ammo--; shots++;
-  boltUntil = nowMs + 750;                 // تلقيم يدوي بين الطلقات
+  boltUntil = nowMs + 750;
   flashUntil = nowMs + 90;
   shakeUntil = nowMs + 130;
   sndShot();
@@ -567,40 +974,42 @@ function fire() {
   const sw = swayOffset(nowMs);
   const px = W / 2 + sw.x, py = H / 2 + sw.y;
   tracer = { x: px, y: py, until: nowMs + 140 };
-  const wx = s2wx(px), wy = s2wy(py);
   const now = nowMs / 1000;
 
-  let hitTg = null, headshot = false, hitQuality = 0;
-  for (const tg of targets) {
-    const exp = exposure(tg, now);
-    const topY = tg.y - tg.h * exp;
-    const halfW = tg.h * 0.20;
-    if (wx < tg.x - halfW || wx > tg.x + halfW || wy < topY || wy > tg.y) continue;
-    const headY = tg.y - tg.h * 0.885, headR = tg.h * 0.13;
-    const isHead = Math.hypot(wx - tg.x, wy - headY) <= headR && exp > 0.75;
-    const centerY = tg.y - tg.h * exp * 0.55;
-    const quality = Math.max(0, 1 - Math.hypot(wx - tg.x, wy - centerY) / (tg.h * 0.55));
-    if (!hitTg || tg.dist > hitTg.dist) { hitTg = tg; headshot = isHead; hitQuality = quality; }
-  }
+  let hitS = null, headshot = false, hitQuality = 0;
+  soldiers.filter(s => s.alive).forEach(s => {
+    const p = project(s);
+    const exp = exposure(s, now);
+    const topY = p.groundY - p.h * exp;
+    const halfW = p.h * 0.22;
+    if (px < p.x - halfW || px > p.x + halfW || py < topY || py > p.groundY) return;
+    const headY = p.groundY - p.h * 0.90, headR = p.h * 0.14;
+    const isHead = Math.hypot(px - p.x, py - headY) <= headR && exp > 0.75;
+    const centerY = p.groundY - p.h * exp * 0.55;
+    const quality = Math.max(0, 1 - Math.hypot(px - p.x, py - centerY) / (p.h * 0.55));
+    if (!hitS || s.dist > hitS.dist) { hitS = s; headshot = isHead; hitQuality = quality; }
+  });
 
-  if (hitTg) {
+  if (hitS) {
+    hitS.alive = false;
     hits++;
-    let pts = Math.round(hitTg.dist / 2 + hitQuality * 60);
+    let pts = Math.round(hitS.dist / 2 + hitQuality * 60);
     if (headshot) pts *= 2;
     score += pts;
     hitMarkUntil = nowMs + 450;
     sndHit(headshot);
     if (navigator.vibrate) navigator.vibrate([25, 40, 25]);
-    toast((headshot ? "🎯 إصابة رأس! +" : "إصابة! +") + pts + "  (" + hitTg.dist + "م)");
-    targets = targets.filter(t => t !== hitTg);
-    targets.push(spawnTarget());
+    toast((headshot ? "🎯 إصابة رأس! +" : "أصبت جندياً! +") + pts +
+          "  (" + hits + "/" + TOTAL_SOLDIERS + ")");
+    sendNet({ type: "hit", hits, score });
+    if (hits >= TOTAL_SOLDIERS) { updateHud(); finishLocal("all15"); return; }
   }
-  if (ammo === 0) setTimeout(() => { if (playing && ammo === 0) toast("عبّئ الذخيرة 🔄"); }, 500);
+  if (ammo === 0) setTimeout(() => { if (state === "playing" && ammo === 0) toast("عبّئ الذخيرة 🔄"); }, 500);
   updateHud();
 }
 
 function reload() {
-  if (!playing || reloading || ammo === MAG_SIZE) return;
+  if (state !== "playing" || reloading || ammo === MAG_SIZE) return;
   reloading = true;
   fireBtn.disabled = true;
   sndReload();
@@ -611,31 +1020,25 @@ function reload() {
   }, 1400);
 }
 
-/* ---------- التحكم باللمس والفأرة ---------- */
+/* ---------- التحكم باللمس: سحب بنفس الاتجاه، دوران 360 ---------- */
 let dragging = false, lastPX = 0, lastPY = 0;
 canvas.addEventListener("pointerdown", e => {
   dragging = true; lastPX = e.clientX; lastPY = e.clientY;
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener("pointermove", e => {
-  if (!dragging || !playing) return;
+  if (!dragging || state !== "playing") return;
   const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
   lastPX = e.clientX; lastPY = e.clientY;
-  camX += dx / scale();
-  camY += dy / scale();
-  camX = Math.max(240, Math.min(WORLD_W - 240, camX));
-  camY = Math.max(300, Math.min(1180, camY));
+  const speed = 1 / (pxPerDeg() * Math.pow(zoom(), 0.7));
+  heading = wrapAngle(heading + dx * speed);       // يمين = يمين، ويلتف 360
+  pitch = Math.max(-18, Math.min(38, pitch + dy * speed));  // تحت = تحت
 });
 ["pointerup", "pointercancel"].forEach(ev =>
   canvas.addEventListener(ev, () => { dragging = false; }));
 
 fireBtn.addEventListener("pointerdown", e => { e.preventDefault(); fire(); });
 reloadBtn.addEventListener("click", reload);
-$("zoomBtn").addEventListener("click", () => {
-  zoomIdx = (zoomIdx + 1) % ZOOMS.length;
-  zoomVal.textContent = zoom() + "x";
-  sndClick();
-});
 const breathBtn = $("breathBtn");
 breathBtn.addEventListener("pointerdown", e => { e.preventDefault(); breathHeld = true; });
 ["pointerup", "pointerleave", "pointercancel"].forEach(ev =>
@@ -643,50 +1046,114 @@ breathBtn.addEventListener("pointerdown", e => { e.preventDefault(); breathHeld 
 window.addEventListener("keydown", e => {
   if (e.code === "Space") { e.preventDefault(); fire(); }
   if (e.key === "r" || e.key === "R") reload();
-  if (e.key === "z" || e.key === "Z") $("zoomBtn").click();
+  if (e.key === "z" || e.key === "Z") aimBtn.click();
+  if (e.key === "x" || e.key === "X" || e.key === "Escape") exitScopeBtn.click();
 });
 
-/* ---------- بدء وإنهاء الجولة ---------- */
-function startRound() {
+/* ---------- بدء الجولة ونهايتها ---------- */
+function startRound(seed) {
   initAudio();
   score = 0; hits = 0; shots = 0; ammo = MAG_SIZE;
-  timeLeft = ROUND_TIME; zoomIdx = 0; zoomVal.textContent = "1x";
+  oppHits = 0; oppFinish = null; myFinish = null;
+  oppRematch = false; myRematch = false;
+  clearTimeout(finishWaitTimer);
+  timeLeft = ROUND_TIME;
+  setZoom(0);
   breath = 100; breathLocked = false; breathHeld = false;
-  camX = WORLD_W / 2; camY = 760;
-  targets = [];
-  for (let i = 0; i < 4; i++) targets.push(spawnTarget());
-  playing = true;
+  heading = 0; pitch = 6;
+  soldiers = spawnSoldiers(seed || Math.floor(Math.random() * 1e9));
+  state = "playing";
   $("startScreen").style.display = "none";
   $("endScreen").style.display = "none";
   hud.style.display = "flex";
   controls.style.display = "flex";
+  oppBox.style.display = mode === "solo" ? "none" : "block";
+  fireBtn.disabled = false; reloading = false;
   updateHud();
-  toast("اصطد الأهداف البعيدة 🎯");
+  toast(mode === "solo" ? "اصطد الـ15 جندياً حولك 🎯" : "بدأت المعركة! اصطد جنود خصمك ⚔️");
 }
-function endRound() {
-  playing = false;
+
+function finishLocal(reason) {
+  if (state !== "playing") return;
+  myFinish = { hits, reason };
+  if (mode === "solo") {
+    if (reason === "all15") {
+      endWithWin("🏆 فزت!", "اصطدت الـ15 جندياً كلهم قبل انتهاء الوقت");
+    } else {
+      endWithBullet("خسرت", "خلصت الـ60 ثانية وبقي جنود أحياء");
+    }
+    return;
+  }
+  sendNet({ type: "finish", hits, reason });
+  if (reason === "all15") {
+    endWithWin("🏆 فزت!", "اصطدت جنود خصمك الـ15 كلهم");
+    return;
+  }
+  // انتهى الوقت: ننتظر نتيجة الخصم لحظات ثم نحسم
+  state = "ended";
+  hidePlayUi();
+  toast("انتهى الوقت… بنحسب النتيجة");
+  finishWaitTimer = setTimeout(decideVersus, 3500);
+  if (oppFinish) decideVersus();
+}
+function decideVersus() {
+  if (!myFinish) return;
+  clearTimeout(finishWaitTimer);
+  const opp = oppFinish ? oppFinish.hits : oppHits;
+  if (hits > opp) {
+    endWithWin("🏆 فزت!", "أصبت جنوداً أكثر من خصمك (" + hits + " ضد " + opp + ")");
+  } else if (hits < opp) {
+    endWithBullet("خسرت", "خصمك أصاب أكثر منك (" + opp + " ضد " + hits + ")");
+  } else {
+    // التعادل يُعلن تعادلاً بدون مشهد طلقة لأي طرف
+    state = "ended"; hidePlayUi();
+    showEnd("🤝 تعادل", "تساويتما " + hits + " ضد " + opp, "ما في فائز هالمرة — العبا جولة ثانية");
+  }
+}
+function hidePlayUi() {
   hud.style.display = "none";
   controls.style.display = "none";
   rangefinder.style.display = "none";
-  const acc = shots ? Math.round(hits / shots * 100) : 0;
-  $("finalScore").textContent = score;
-  $("finalHits").textContent = hits;
-  $("finalAcc").textContent = acc + "%";
-  $("rankLine").textContent =
-    score >= 1600 ? "🏆 قنّاص أسطوري!" :
-    score >= 1000 ? "🥇 قنّاص محترف" :
-    score >= 550  ? "🥈 عين حادة" :
-    score >= 200  ? "🥉 بداية طيبة" : "🎯 تدرّب أكثر على السكوب";
-  $("endScreen").style.display = "flex";
+}
+function endWithWin(title, rank) {
+  state = "ended"; hidePlayUi();
   tone(660, 0.18, 0.2); tone(880, 0.22, 0.2, 0.14); tone(1100, 0.3, 0.18, 0.3);
+  showEnd(title, rank, "");
+}
+function endWithBullet(title, rank) {
+  // جندي باقٍ يطلق عليك: مشهد مقرب بحركة بطيئة ثم تنتهي اللعبة
+  state = "bullet";
+  hidePlayUi();
+  bulletShooter = soldiers.find(s => s.alive) || null;
+  bulletStart = performance.now();
+  drawBulletScene.buzzed = false;
+  pendingEnd = { title, rank, note: "جندي باقٍ قنصك بعد انتهاء الوقت" };
+  sndSlowBullet();
+}
+function showEnd(title, rank, note) {
+  state = "ended";
+  const acc = shots ? Math.round(hits / shots * 100) : 0;
+  $("endTitle").textContent = title;
+  $("rankLine").textContent = rank;
+  $("finalHits").textContent = hits + "/" + TOTAL_SOLDIERS;
+  $("finalOpp").textContent = (oppFinish ? oppFinish.hits : oppHits) + "/" + TOTAL_SOLDIERS;
+  $("oppStat").style.display = mode === "solo" ? "none" : "block";
+  $("finalScore").textContent = score;
+  $("finalAcc").textContent = acc + "%";
+  $("endNote").textContent = note || "";
+  $("againBtn").textContent = mode === "solo" ? "العب مرة ثانية" : "⚔️ جولة ثانية ضد صديقك";
+  $("endScreen").style.display = "flex";
 }
 
-async function startWithCamera() {
+/* ---------- الكاميرا الاختيارية ---------- */
+async function ensureCamera() {
   initAudio();
+  if (!wantCamera) { useCamera = false; return; }
+  if (useCamera && camStream) return;
   const msg = $("camMsg");
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    msg.textContent = "الكاميرا غير متاحة هنا، بنبدأ بالخلفية المرسومة.";
-    useCamera = false; startRound(); return;
+    msg.textContent = "الكاميرا غير متاحة هنا، بنلعب بالخلفية المرسومة.";
+    useCamera = false; return;
   }
   try {
     try {
@@ -696,27 +1163,219 @@ async function startWithCamera() {
         audio: false
       });
     } catch (e1) {
-      camStream = await navigator.mediaDevices.getUserMedia({
-        video: true, audio: false
-      });
+      camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
     }
     video.srcObject = camStream;
     await video.play();
     useCamera = true;
-    startRound();
   } catch (err) {
     useCamera = false;
-    msg.textContent = "ما قدرنا نشغّل الكاميرا، بنبدأ بالخلفية المرسومة.";
-    startRound();
+    msg.textContent = "ما قدرنا نشغّل الكاميرا، بنلعب بالخلفية المرسومة.";
   }
 }
-$("startCamBtn").addEventListener("click", startWithCamera);
-$("startNoCamBtn").addEventListener("click", () => { useCamera = false; startRound(); });
-$("againBtn").addEventListener("click", startRound);
+$("camToggleBtn").addEventListener("click", () => {
+  wantCamera = !wantCamera;
+  $("camToggleBtn").textContent = wantCamera ? "📷 الكاميرا: مشتغلة" : "📷 الكاميرا: مطفأة";
+  sndClick();
+});
+
+/* ---------- الشبكة: دعوة صديق عبر PeerJS ---------- */
+function makeRoomCode() {
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+function inviteLink(code) {
+  return location.href.split(/[?#]/)[0] + "?room=" + code;
+}
+function peerIdFor(code) { return "falcon-eye-sniper-" + code.toLowerCase(); }
+function netStatus(msg) { $("netStatus").textContent = msg; }
+function sendNet(obj) {
+  if (conn && conn.open) { try { conn.send(obj); } catch (e) { /* تجاهل */ } }
+}
+function setupConn(c) {
+  conn = c;
+  c.on("data", msg => {
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "start") {
+      startRound(msg.seed);
+    } else if (msg.type === "hit") {
+      oppHits = msg.hits; updateHud();
+      toast("خصمك أصاب جندياً! (" + oppHits + "/" + TOTAL_SOLDIERS + ")");
+    } else if (msg.type === "finish") {
+      oppFinish = { hits: msg.hits, reason: msg.reason };
+      oppHits = msg.hits; updateHud();
+      if (msg.reason === "all15" && state === "playing") {
+        myFinish = { hits, reason: "time" };
+        endWithBullet("خسرت", "خصمك اصطاد جنودك الـ15 كلهم");
+      } else if (myFinish && state === "ended") {
+        decideVersus();
+      }
+    } else if (msg.type === "rematch") {
+      oppRematch = true;
+      toast("صديقك بدو جولة ثانية ⚔️");
+      checkRematch();
+    }
+  });
+  c.on("close", () => {
+    if (state === "playing") toast("انقطع اتصال صديقك — كمّل جولتك لحالك");
+    if (myFinish && state === "ended") decideVersus();
+  });
+  c.on("error", () => toast("صار خطأ بالاتصال مع صديقك"));
+}
+function checkRematch() {
+  if (mode === "host" && myRematch && oppRematch && conn && conn.open) {
+    const seed = Math.floor(Math.random() * 1e9);
+    sendNet({ type: "start", seed });
+    startRound(seed);
+  }
+}
+function peerUnavailable() {
+  return typeof Peer === "undefined";
+}
+async function hostGame() {
+  await ensureCamera();
+  if (peerUnavailable()) {
+    $("invitePanel").style.display = "block";
+    netStatus("ما قدرنا نحمّل خدمة الاتصال. تأكد من الإنترنت وجرّب مرة ثانية، أو العب مفرد.");
+    return;
+  }
+  mode = "host";
+  roomCode = makeRoomCode();
+  $("invitePanel").style.display = "block";
+  $("inviteLink").value = inviteLink(roomCode);
+  netStatus("بنجهّز الغرفة…");
+  if (peer) { try { peer.destroy(); } catch (e) {} }
+  peer = new Peer(peerIdFor(roomCode));
+  peer.on("open", () => {
+    netStatus("الغرفة جاهزة ✅ ابعت الرابط لصديقك، وبس يدخل بتبدأ المعركة لحالها.");
+  });
+  peer.on("connection", c => {
+    setupConn(c);
+    netStatus("صديقك وصل! بنبدأ المعركة…");
+    c.on("open", () => {
+      const seed = Math.floor(Math.random() * 1e9);
+      sendNet({ type: "start", seed });
+      startRound(seed);
+    });
+  });
+  peer.on("error", err => {
+    if (err && err.type === "unavailable-id" && hostRetries < 3) {
+      hostRetries++;
+      hostGame();
+    } else {
+      netStatus("ما قدرنا ننشئ الغرفة. تأكد من الإنترنت وجرّب مرة ثانية، أو العب مفرد.");
+    }
+  });
+}
+async function joinGame(code) {
+  await ensureCamera();
+  if (peerUnavailable()) {
+    $("invitePanel").style.display = "block";
+    netStatus("ما قدرنا نحمّل خدمة الاتصال. تأكد من الإنترنت وجرّب مرة ثانية، أو العب مفرد.");
+    return;
+  }
+  mode = "guest";
+  roomCode = code;
+  $("invitePanel").style.display = "block";
+  $("inviteLink").value = inviteLink(code);
+  netStatus("بنتصل بغرفة صديقك…");
+  if (peer) { try { peer.destroy(); } catch (e) {} }
+  peer = new Peer();
+  let joined = false;
+  peer.on("open", () => {
+    const c = peer.connect(peerIdFor(code), { reliable: true });
+    setupConn(c);
+    c.on("open", () => {
+      joined = true;
+      netStatus("اتصلت بصديقك ✅ المعركة بتبدأ هلا…");
+      sendNet({ type: "ready" });
+    });
+    setTimeout(() => {
+      if (!joined) netStatus("ما قدرنا نوصل لغرفة صديقك. تأكد إنه فاتح اللعبة والرابط صحيح، أو العب مفرد.");
+    }, 14000);
+  });
+  peer.on("error", () => {
+    if (!joined) netStatus("ما قدرنا نوصل لغرفة صديقك. تأكد إنه فاتح اللعبة والرابط صحيح، أو العب مفرد.");
+  });
+}
+
+/* ---------- أزرار القائمة ---------- */
+$("soloBtn").addEventListener("click", async () => {
+  mode = "solo";
+  await ensureCamera();
+  startRound(Math.floor(Math.random() * 1e9));
+});
+$("inviteBtn").addEventListener("click", () => { hostRetries = 0; hostGame(); });
+$("joinBtn").addEventListener("click", () => {
+  const code = new URLSearchParams(location.search).get("room");
+  if (code) joinGame(code.toUpperCase());
+});
+$("copyBtn").addEventListener("click", async () => {
+  const link = $("inviteLink").value;
+  try {
+    await navigator.clipboard.writeText(link);
+    netStatus("اننسخ الرابط ✅ الصقه وابعه لصديقك.");
+  } catch (e) {
+    $("inviteLink").select();
+    try { document.execCommand("copy"); netStatus("اننسخ الرابط ✅"); }
+    catch (e2) { netStatus("انسخ الرابط يدوياً من الخانة فوق."); }
+  }
+});
+$("shareBtn").addEventListener("click", async () => {
+  const link = $("inviteLink").value;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "عين الصقر — قنّاص المسافة",
+        text: "تعال نلعب واحد ضد واحد بقنص الجنود ⚔️", url: link });
+    } catch (e) { /* ألغى المستخدم المشاركة */ }
+  } else {
+    $("copyBtn").click();
+  }
+});
+$("againBtn").addEventListener("click", () => {
+  if (mode === "solo") { startRound(Math.floor(Math.random() * 1e9)); return; }
+  myRematch = true;
+  sendNet({ type: "rematch" });
+  $("endNote").textContent = oppRematch ? "بنبدأ الجولة الثانية…" : "بانتظار صديقك يوافق على جولة ثانية…";
+  checkRematch();
+});
 $("menuBtn").addEventListener("click", () => {
+  state = "menu"; mode = "solo";
+  if (peer) { try { peer.destroy(); } catch (e) {} peer = null; conn = null; }
+  $("invitePanel").style.display = "none";
   $("endScreen").style.display = "none";
   $("startScreen").style.display = "flex";
 });
+
+/* رابط دعوة وارد: إظهار زر الانضمام */
+(function initFromLink() {
+  const code = new URLSearchParams(location.search).get("room");
+  if (code) {
+    $("joinBtn").style.display = "block";
+    $("invitePanel").style.display = "block";
+    $("inviteLink").value = inviteLink(code.toUpperCase());
+    netStatus("صديقك داعيك لمعركة واحد ضد واحد ⚔️ اكبس «انضم لغرفة صديقك».");
+  }
+})();
+
+/* خطافات اختبار داخلية (لا تظهر للاعب) */
+window.__falconTest = {
+  wrapAngle, angleDiff, setZoom, startRound, fire, finishLocal,
+  getState: () => ({ state, mode, hits, oppHits, zoom: zoom(),
+    soldiers: soldiers.length, alive: soldiers.filter(s => s.alive).length,
+    bearings: soldiers.map(s => s.bearing),
+    dists: soldiers.map(s => s.dist),
+    aliveFlags: soldiers.map(s => s.alive),
+    heading, pitch, timeLeft }),
+  setHeading: deg => { heading = wrapAngle(deg); },
+  setPitch: deg => { pitch = deg; },
+  setAmmo: n => { ammo = n; },
+  setHits: n => { hits = n; },
+  setTimeLeft: n => { timeLeft = n; },
+  inviteLink
+};
 </script>
 </body>
 </html>

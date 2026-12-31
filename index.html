@@ -184,6 +184,7 @@
 </div>
 
 <div id="waitBanner"><div class="ttl" id="waitTitle">⏳ بانتظار صديقك… زر الإطلاق معلّق لحد ما يدخل</div>
+    <button class="btn-main" id="startBattleBtn" style="display:none;width:100%;margin-bottom:10px">⚔️ ابدأ المعركة</button>
     <div id="invitePanel">
       <div class="ttl">رابط دعوة صديقك</div>
       <input id="inviteLink" readonly>
@@ -316,6 +317,15 @@ let bulletStart = 0, bulletShooter = null, pendingEnd = null;
 let mode = "solo";                // solo | host | guest
 let netClient = null, roomCode = "", myNetId = Math.random().toString(36).slice(2, 10);
 let oppHits = 0, oppFinish = null, myFinish = null;
+let targetSoldiers = TOTAL_SOLDIERS, myTeam = "A";
+let teamSize = { A: 1, B: 1 }, playerHits = {}, playerTeam = {}, deadPlayers = new Set();
+let lobbyPlayers = [];   // host side: [{id, team}]
+function teamTotal(team) {
+  let t = team === myTeam ? hits : 0;
+  for (const id in playerHits) if (playerTeam[id] === team) t += playerHits[id];
+  return t;
+}
+function enemyTeam() { return myTeam === "A" ? "B" : "A"; }
 let oppRematch = false, myRematch = false, finishWaitTimer = null;
 let hostRetries = 0;
 
@@ -405,12 +415,12 @@ const sndSlowBullet = () => {
 };
 
 /* ---------- الجنود: 15 حول اللاعب بكل الاتجاهات ---------- */
-function spawnSoldiers(seed) {
+function spawnSoldiers(seed, count) {
   const rnd = mulberry32(seed || 12345);
   const list = [];
   const nowS = performance.now() / 1000;
-  for (let i = 0; i < TOTAL_SOLDIERS; i++) {
-    const bearing = wrapAngle(i * (360 / TOTAL_SOLDIERS) + (rnd() - 0.5) * 18);
+  for (let i = 0; i < (count || TOTAL_SOLDIERS); i++) {
+    const bearing = wrapAngle(i * (360 / (count || TOTAL_SOLDIERS)) + (rnd() - 0.5) * 18);
     // مسافات بعيدة كالنسخة الأولى، موزعة طبقات: 110–425 متراً
     const dist = Math.round(110 + (i % 5) * 62 + rnd() * 58);
     // موقع الجندي في الميدان المفتوح: أرض، تلة، سطح، أو برج
@@ -1193,8 +1203,8 @@ function updateRangefinder(aim) {
 
 function updateHud() {
   scoreVal.textContent = score;
-  hitsVal.textContent = hits + "/" + TOTAL_SOLDIERS;
-  oppVal.textContent = oppHits + "/" + TOTAL_SOLDIERS;
+  hitsVal.textContent = teamTotal(myTeam) + "/" + targetSoldiers;
+  oppVal.textContent = teamTotal(enemyTeam()) + "/" + (5 * teamSize[myTeam]);
   timerVal.textContent = Math.ceil(timeLeft);
   timerBox.classList.toggle("low", timeLeft <= 10);
   ammoVal.textContent = "▮".repeat(ammo) + "▯".repeat(MAG_SIZE - ammo);
@@ -1270,9 +1280,9 @@ function fire() {
     sndHit(headshot);
     if (navigator.vibrate) navigator.vibrate([25, 40, 25]);
     toast((headshot ? "🎯 إصابة رأس! +" : "أصبت جندياً! +") + pts +
-          "  (" + hits + "/" + TOTAL_SOLDIERS + ")");
-    sendNet({ type: "hit", hits, score });
-    if (hits >= TOTAL_SOLDIERS) { updateHud(); finishLocal("all15"); return; }
+          "  (" + teamTotal(myTeam) + "/" + targetSoldiers + ")");
+    sendNet({ type: "hit", hits, team: myTeam });
+    if (teamTotal(myTeam) >= targetSoldiers) { updateHud(); finishLocal("all15"); return; }
   }
   if (ammo === 0) setTimeout(() => { if (state === "playing" && ammo === 0) toast("عبّئ الذخيرة 🔄"); }, 500);
   updateHud();
@@ -1324,19 +1334,25 @@ window.addEventListener("keydown", e => {
 });
 
 /* ---------- بدء الجولة ونهايتها ---------- */
-function startRound(seed, waiting) {
+function startRound(seed, waiting, opts) {
   initAudio();
   score = 0; hits = 0; shots = 0; ammo = MAG_SIZE;
   health = 100; enemyTracer = null; damageFlashUntil = 0;
   nextEnemyShotAt = performance.now() / 1000 + 2.6; lastDamageAt = -99;
   oppHits = 0; oppFinish = null; myFinish = null;
+  playerHits = {}; deadPlayers = new Set();
+  if (opts) {
+    myTeam = opts.team || myTeam;
+    teamSize = opts.sizes || teamSize;
+    targetSoldiers = 5 * teamSize[enemyTeam()];
+  } else if (mode === "solo") { targetSoldiers = TOTAL_SOLDIERS; }
   oppRematch = false; myRematch = false;
   clearTimeout(finishWaitTimer);
   timeLeft = ROUND_TIME;
   setZoom(0);
   breath = 100; breathLocked = false; breathHeld = false;
   heading = 0; pitch = 6;
-  soldiers = spawnSoldiers(seed || Math.floor(Math.random() * 1e9));
+  soldiers = spawnSoldiers(seed || Math.floor(Math.random() * 1e9), targetSoldiers);
   state = "playing";
   waitingFriend = !!waiting;
   $("startScreen").style.display = "none";
@@ -1352,7 +1368,7 @@ function startRound(seed, waiting) {
   fireBtn.innerHTML = waitingFriend ? "⏳ بانتظار<br>صديقك" : "إطلاق<br>نار";
   updateHud();
   if (!waitingFriend)
-    toast(mode === "solo" ? "اصطد الـ15 جندياً حولك 🎯" : "بدأت المعركة! اصطد جنود خصمك ⚔️");
+    toast(mode === "solo" ? "اصطد الـ15 جندياً حولك 🎯" : "بدأت المعركة! فريقك " + (myTeam === "A" ? "الأول" : "الثاني") + " — اصطدوا جنود الفريق الثاني الـ" + targetSoldiers + " ⚔️");
 }
 
 function finishLocal(reason) {
@@ -1368,13 +1384,13 @@ function finishLocal(reason) {
     }
     return;
   }
-  sendNet({ type: "finish", hits, reason });
+  sendNet({ type: "finish", hits, reason, team: myTeam });
   if (reason === "blood") {
     endWithBullet("خسرت", "خلص دمك من نيران الجنود 🔥");
     return;
   }
   if (reason === "all15") {
-    endWithWin("🏆 فزت!", "اصطدت جنود خصمك الـ15 كلهم");
+    endWithWin("🏆 فزت!", "فريقك اصطاد جنود الفريق الثاني كلهم");
     return;
   }
   // انتهى الوقت: ننتظر نتيجة الخصم لحظات ثم نحسم
@@ -1387,15 +1403,15 @@ function finishLocal(reason) {
 function decideVersus() {
   if (!myFinish) return;
   clearTimeout(finishWaitTimer);
-  const opp = oppFinish ? oppFinish.hits : oppHits;
-  if (hits > opp) {
-    endWithWin("🏆 فزت!", "أصبت جنوداً أكثر من خصمك (" + hits + " ضد " + opp + ")");
-  } else if (hits < opp) {
-    endWithBullet("خسرت", "خصمك أصاب أكثر منك (" + opp + " ضد " + hits + ")");
+  const mine = teamTotal(myTeam), opp = teamTotal(enemyTeam());
+  if (mine > opp) {
+    endWithWin("🏆 فزت!", "فريقك أصاب أكثر (" + mine + " ضد " + opp + ")");
+  } else if (mine < opp) {
+    endWithBullet("خسرت", "الفريق الثاني أصاب أكثر (" + opp + " ضد " + mine + ")");
   } else {
     // التعادل يُعلن تعادلاً بدون مشهد طلقة لأي طرف
     state = "ended"; hidePlayUi();
-    showEnd("🤝 تعادل", "تساويتما " + hits + " ضد " + opp, "ما في فائز هالمرة — العبا جولة ثانية");
+    showEnd("🤝 تعادل", "تساوى الفريقان " + mine + " ضد " + opp, "ما في فائز هالمرة — العبوا جولة ثانية");
   }
 }
 function hidePlayUi() {
@@ -1423,8 +1439,8 @@ function showEnd(title, rank, note) {
   const acc = shots ? Math.round(hits / shots * 100) : 0;
   $("endTitle").textContent = title;
   $("rankLine").textContent = rank;
-  $("finalHits").textContent = hits + "/" + TOTAL_SOLDIERS;
-  $("finalOpp").textContent = (oppFinish ? oppFinish.hits : oppHits) + "/" + TOTAL_SOLDIERS;
+  $("finalHits").textContent = teamTotal(myTeam) + "/" + targetSoldiers;
+  $("finalOpp").textContent = teamTotal(enemyTeam()) + "/" + (5 * teamSize[myTeam]);
   $("oppStat").style.display = mode === "solo" ? "none" : "block";
   $("finalScore").textContent = score;
   $("finalAcc").textContent = acc + "%";
@@ -1569,11 +1585,15 @@ function connectNtfy(onReady) {
 }
 function hostStartBattle() {
   if (mode !== "host" || !waitingFriend) return;
+  if (lobbyPlayers.length < 1) { toast("استنى يدخل لاعب واحد على الأقل ⚔️"); return; }
   friendArrived();
+  const sizes = { A: 1, B: 0 };
+  lobbyPlayers.forEach(pl => sizes[pl.team]++);
   const seed = Math.floor(Math.random() * 1e9);
-  sendNet({ type: "start", seed });
-  setTimeout(() => sendNet({ type: "start", seed }), 700);
-  startRound(seed);
+  const payload = { type: "start", seed, sizes, players: lobbyPlayers };
+  sendNet(payload);
+  setTimeout(() => sendNet(payload), 700);
+  startRound(seed, false, { team: "A", sizes });
 }
 function handleNetMsg(msg) {
   if (!msg || typeof msg !== "object" || msg.from === myNetId) return;
@@ -1583,21 +1603,56 @@ function handleNetMsg(msg) {
     if (seenMsgs.size > 300) seenMsgs.clear();
   }
   if (msg.type === "ready") {
-    if (mode === "host") { netStatus("صديقك وصل! بنبدأ المعركة…"); hostStartBattle(); }
+    if (mode === "host" && waitingFriend) {
+      if (!lobbyPlayers.some(pl => pl.id === msg.from) && lobbyPlayers.length < 5) {
+        const team = lobbyPlayers.length % 2 === 0 ? "B" : "A";
+        lobbyPlayers.push({ id: msg.from, team });
+        netStatus("دخل لاعب! صاروا " + (lobbyPlayers.length + 1) + " لاعبين (فرق لحد 3 ضد 3). استنى الكل وبعدين اكبس «ابدأ المعركة».");
+        $("startBattleBtn").style.display = "block";
+      }
+      sendNet({ type: "lobby", players: lobbyPlayers });
+    }
+  } else if (msg.type === "lobby") {
+    const me = (msg.players || []).find(pl => pl.id === myNetId);
+    if (me) {
+      myTeam = me.team;
+      netStatus("إنت بالفريق " + (myTeam === "A" ? "الأول" : "الثاني") + " — صاروا " +
+        (msg.players.length + 1) + " لاعبين. استنى صاحب الغرفة يبدأ المعركة.");
+    }
   } else if (msg.type === "start") {
-    if (waitingFriend) { friendArrived(); startRound(msg.seed); }
+    if (waitingFriend) {
+      friendArrived();
+      const me = (msg.players || []).find(pl => pl.id === myNetId);
+      startRound(msg.seed, false, { team: me ? me.team : myTeam, sizes: msg.sizes });
+    }
   } else if (msg.type === "hit") {
-    oppHits = msg.hits; updateHud();
-    toast("خصمك أصاب جندياً! (" + oppHits + "/" + TOTAL_SOLDIERS + ")");
+    playerHits[msg.from] = msg.hits;
+    if (msg.team) playerTeam[msg.from] = msg.team;
+    oppHits = teamTotal(enemyTeam());
+    updateHud();
+    if (msg.team === enemyTeam())
+      toast("الفريق الثاني أصاب جندياً! (" + oppHits + "/" + (5 * teamSize[myTeam]) + ")");
+    if (state === "playing" && teamTotal(enemyTeam()) >= 5 * teamSize[myTeam]) {
+      myFinish = { hits, reason: "time" };
+      endWithBullet("خسرت", "الفريق الثاني اصطاد جنود فريقك كلهم");
+    }
   } else if (msg.type === "finish") {
-    oppFinish = { hits: msg.hits, reason: msg.reason };
-    oppHits = msg.hits; updateHud();
-    if (msg.reason === "blood" && state === "playing") {
+    playerHits[msg.from] = msg.hits;
+    if (msg.team) playerTeam[msg.from] = msg.team;
+    oppHits = teamTotal(enemyTeam());
+    updateHud();
+    if (msg.reason === "all15" && msg.team === enemyTeam() && state === "playing") {
       myFinish = { hits, reason: "time" };
-      endWithWin("🏆 فزت!", "خلص دم خصمك من نيران جنودك 🔥");
-    } else if (msg.reason === "all15" && state === "playing") {
-      myFinish = { hits, reason: "time" };
-      endWithBullet("خسرت", "خصمك اصطاد جنودك الـ15 كلهم");
+      endWithBullet("خسرت", "الفريق الثاني اصطاد جنود فريقك كلهم");
+    } else if (msg.reason === "blood") {
+      deadPlayers.add(msg.from);
+      const enemyAlive = Object.keys(playerTeam).filter(id =>
+        playerTeam[id] === enemyTeam() && !deadPlayers.has(id)).length;
+      const enemyTotal = teamSize[enemyTeam()] - (mode === "host" ? 0 : 0);
+      if (state === "playing" && deadPlayers.size >= enemyTotal && msg.team === enemyTeam()) {
+        myFinish = { hits, reason: "time" };
+        endWithWin("🏆 فزت!", "خلص دم لاعبي الفريق الثاني كلهم 🔥");
+      }
     } else if (myFinish && state === "ended") {
       decideVersus();
     }
@@ -1651,7 +1706,7 @@ function connectRoom(onReady) {
   }, 12000);
 }
 async function hostGame() {
-  mode = "host";
+  mode = "host"; lobbyPlayers = []; myTeam = "A";
   roomCode = makeRoomCode();
   await ensureCamera();
   startRound(Math.floor(Math.random() * 1e9), true);   // تدخل الميدان فوراً
@@ -1659,7 +1714,7 @@ async function hostGame() {
   $("inviteLink").value = inviteLink(roomCode);
   netStatus("بنجهّز الاتصال…");
   connectRoom(() => {
-    netStatus("الغرفة جاهزة ✅ ابعت الرابط لصديقك، وبس يضغطه بيدخل وبيتفك زر الإطلاق وبتبدأ المعركة.");
+    netStatus("الغرفة جاهزة ✅ ابعت الرابط لأصحابك (لحد 3 ضد 3)، وبس يدخلوا اكبس «ابدأ المعركة».");
   });
 }
 async function joinGame(code) {
@@ -1689,16 +1744,17 @@ $("soloBtn").addEventListener("click", async () => {
   startRound(Math.floor(Math.random() * 1e9));
 });
 $("inviteBtn").addEventListener("click", () => { hostRetries = 0; hostGame(); });
+$("startBattleBtn").addEventListener("click", () => hostStartBattle());
 $("localHostBtn").addEventListener("click", async () => {
   if (!window.FalconBridge) { toast("الغرفة المحلية بتشتغل من التطبيق بس 📱"); return; }
   const ip = FalconBridge.startServer();
   RELAY = "http://127.0.0.1:8765";
-  mode = "host"; roomCode = "LOCAL1";
+  mode = "host"; lobbyPlayers = []; myTeam = "A"; roomCode = "LOCAL1";
   await ensureCamera();
   startRound(Math.floor(Math.random() * 1e9), true);
   enterRoom("📶 سيرفرك المحلي شغال — خلي صاحبك يتصل بنقطة اتصالك ويكتب رقم السيرفر هاد بالتطبيق");
   $("inviteLink").value = ip;
-  netStatus("رقم السيرفر: " + ip + " — صاحبك بيكتب هاد الرقم بخانة الغرفة المحلية وبيكبس ادخل، وبيتفك زر الإطلاق وبتبدأ المعركة.");
+  netStatus("رقم السيرفر: " + ip + " — أصحابك بيكتبوا هاد الرقم بخانة الغرفة المحلية وبيكبسوا ادخل (لحد 3 ضد 3)، وبس يدخلوا اكبس «ابدأ المعركة».");
   connectRoom(() => {});
 });
 $("localJoinBtn").addEventListener("click", async () => {

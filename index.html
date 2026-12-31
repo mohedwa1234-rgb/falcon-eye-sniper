@@ -48,6 +48,10 @@
   #ammoBox .value{letter-spacing:2px;font-size:17px;padding-top:3px}
   #oppBox{display:none;border-color:rgba(255,123,107,.55)}
   #oppBox .value{color:#ffb59d}
+  #healthBox{border-color:rgba(255,90,80,.65);min-width:78px}
+  #healthBox .value{color:#ff8f84}
+  #healthTrack{height:7px;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden;margin-top:3px}
+  #healthFill{height:100%;width:100%;background:linear-gradient(90deg,#c0392b,#ff6b5e);border-radius:99px;transition:width .25s}
 
   #rangefinder{position:fixed;top:calc(128px + env(safe-area-inset-top));right:50%;
     transform:translateX(50%);background:var(--panel-soft);border:1px solid var(--line);
@@ -158,6 +162,7 @@
 <div id="hud">
   <div class="hud-box"><div class="label">جنود أصبتها</div><div class="value" id="hitsVal">0/15</div></div>
   <div class="hud-box" id="oppBox"><div class="label">إصابات خصمك</div><div class="value" id="oppVal">0/15</div></div>
+  <div class="hud-box" id="healthBox"><div class="label">❤️ دمك</div><div class="value" id="healthVal">100</div><div id="healthTrack"><div id="healthFill"></div></div></div>
   <div class="hud-box" id="timerBox"><div class="label">الوقت</div><div class="value" id="timerVal">60</div></div>
   <div class="hud-box"><div class="label">النقاط</div><div class="value" id="scoreVal">0</div></div>
   <div class="hud-box" id="ammoBox"><div class="label">الذخيرة</div><div class="value" id="ammoVal"></div></div>
@@ -189,7 +194,8 @@
       🏃 الجنود <b>يتحركون باستمرار</b> بين التلال والأسطح والأبراج والسواتر، وينحنون ويختبئون ثم يظهرون.<br>
       🎯 اكبس <b>تصويب</b> للدخول بالسكوب (2x ‏/ 4x ‏/ 8x)، وزر <b>×</b> فوقه لفك التصويب.<br>
       😮‍💨 اضغط <b>احبس نفسك</b> مطوّلاً لتثبيت التصويب لحظة الإطلاق.<br>
-      ⏱️ عندك <b>60 ثانية</b>: اصطد الـ15 كلهم قبل ما يخلص الوقت، وإلا جندي باقٍ بيطلق عليك!<br>
+      ⏱️ عندك <b>60 ثانية</b>: اصطد الـ15 كلهم قبل ما يخلص الوقت، وإلا جندي باقٍ بيطلق عليك بمقذوف <b>عيار .45</b> بحركة بطيئة!<br>
+      🔥 الجنود <b>بيطلقوا النار عليك</b> أثناء اللعب ودمك بينقص، وإذا خلص دمك بتخسر فوراً.<br>
       ⚔️ <b>واحد ضد واحد:</b> ادعُ صديقك برابط، وكل واحد يقنص جنود الثاني، والأكثر إصابة بيفوز.
     </div>
     <p id="camMsg"></p>
@@ -246,6 +252,7 @@ const scoreVal = $("scoreVal"), hitsVal = $("hitsVal"), oppVal = $("oppVal"), op
 const timerVal = $("timerVal"), timerBox = $("timerBox");
 const ammoVal = $("ammoVal"), zoomVal = $("zoomVal"), rangefinder = $("rangefinder");
 const fireBtn = $("fireBtn"), reloadBtn = $("reloadBtn"), breathFill = $("breathFill");
+const healthVal = $("healthVal"), healthFill = $("healthFill");
 const aimBtn = $("aimBtn"), exitScopeBtn = $("exitScopeBtn");
 
 /* ---------- الثوابت والحالة ---------- */
@@ -264,6 +271,7 @@ let soldiers = [];
 let reloading = false, boltUntil = 0;
 let breathHeld = false, breath = 100, breathLocked = false;
 let flashUntil = 0, tracer = null, shakeUntil = 0, hitMarkUntil = 0;
+let health = 100, enemyTracer = null, damageFlashUntil = 0, nextEnemyShotAt = 0, lastDamageAt = -99;
 let toastTimer = null;
 let bulletStart = 0, bulletShooter = null, pendingEnd = null;
 
@@ -350,6 +358,8 @@ const sndHit = head => { tone(head ? 1560 : 1040, 0.16, 0.22); tone(head ? 2090 
 const sndReload = () => { noiseBurst(0.05, 2500, 0.25, "bandpass"); noiseBurst(0.05, 1800, 0.3, "bandpass"); setTimeout(() => noiseBurst(0.06, 3000, 0.35, "bandpass"), 650); };
 const sndClick = () => noiseBurst(0.04, 3000, 0.2, "bandpass");
 const sndEmpty = () => tone(220, 0.09, 0.15);
+const sndEnemyShot = () => { noiseBurst(0.16, 650, 0.4); noiseBurst(0.05, 2600, 0.14, "highpass", 0.02); };
+const sndHurt = () => { tone(150, 0.18, 0.3); noiseBurst(0.12, 420, 0.35); };
 const sndSlowBullet = () => {
   noiseBurst(0.5, 700, 0.7);                                   // طلقة بعيدة
   noiseBurst(1.6, 2600, 0.10, "bandpass", 0.35);               // صفير بطيء
@@ -484,26 +494,70 @@ function drawScene(now) {
     const sx = W / 2 + (x0 - W / 2) * z, sw = bw * z;
     const top = H / 2 + (horizon - bh - H / 2) * z;
     const bot = H / 2 + (horizon - H / 2) * z;
-    ctx.fillStyle = "#6d6a5c";
+    const wallCols = ["#8a7f68", "#7d7466", "#96876e", "#6f7568", "#857262"];
+    ctx.fillStyle = wallCols[i % wallCols.length];
     ctx.fillRect(sx - sw / 2, top, sw, bot - top);
-    ctx.fillStyle = "rgba(240,230,200,0.5)";
-    const rows = 4, cols = 3;
+    ctx.fillStyle = "rgba(0,0,0,0.22)";                       // جانب مظلّل
+    ctx.fillRect(sx + sw * 0.18, top, sw * 0.32, bot - top);
+    ctx.fillStyle = "rgba(255,246,220,0.20)";                 // وجه مضاء
+    ctx.fillRect(sx - sw / 2, top, sw * 0.16, bot - top);
+    ctx.strokeStyle = "rgba(28,30,24,0.75)"; ctx.lineWidth = Math.max(1, z);
+    ctx.strokeRect(sx - sw / 2, top, sw, bot - top);
+    ctx.fillStyle = "#4e4a3e";                                // حافة السطح
+    ctx.fillRect(sx - sw / 2 - 2 * z, top - 4 * z, sw + 4 * z, 5 * z);
+    ctx.fillStyle = "#5d5747";                                // خزان/بيت درج على السطح
+    ctx.fillRect(sx - sw * 0.28, top - (12 + (i % 3) * 5) * z, sw * 0.34, (9 + (i % 3) * 5) * z);
+    const rows = 5, cols = 3;
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      if ((i + r * 3 + c) % 3 === 0) continue;
-      ctx.fillRect(sx - sw / 2 + sw * (0.16 + c * 0.28), top + (bot - top) * (0.14 + r * 0.2),
-                   sw * 0.14, (bot - top) * 0.11);
+      const wx = sx - sw / 2 + sw * (0.14 + c * 0.29);
+      const wy = top + (bot - top) * (0.10 + r * 0.175);
+      const ww = sw * 0.17, wh = (bot - top) * 0.105;
+      const lit = ((i * 7 + r * 3 + c * 5) % 4) !== 0;
+      ctx.fillStyle = lit ? "rgba(255,214,130,0.92)" : "rgba(34,44,52,0.92)";
+      ctx.fillRect(wx, wy, ww, wh);
+      ctx.strokeStyle = "rgba(24,26,20,0.8)"; ctx.lineWidth = Math.max(1, z * 0.7);
+      ctx.strokeRect(wx, wy, ww, wh);
+      ctx.beginPath(); ctx.moveTo(wx + ww / 2, wy); ctx.lineTo(wx + ww / 2, wy + wh); ctx.stroke();
     }
   }
 
-  // الأرض
+  // الأرض: عشب أخضر واضح
   const gnd = ctx.createLinearGradient(0, Math.min(horizon, H), 0, H);
-  gnd.addColorStop(0, "#9a8f66"); gnd.addColorStop(1, "#6f6547");
+  gnd.addColorStop(0, "#7fae56"); gnd.addColorStop(0.45, "#5d9440"); gnd.addColorStop(1, "#3c6e2c");
   ctx.fillStyle = gnd; ctx.fillRect(0, Math.max(0, horizon), W, H - Math.max(0, horizon));
-  ctx.strokeStyle = "rgba(60,52,34,0.35)"; ctx.lineWidth = 1;
-  for (let i = 0; i < 14; i++) {
-    const gy = horizon + Math.pow(i / 14, 1.6) * (H - horizon);
-    if (gy < 0 || gy > H) continue;
-    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+  // بقع عشب فاتحة وغامقة تتحرك مع الاتجاه
+  for (let i = 0; i < 46; i++) {
+    const pBearing = i * 7.83 + ((i * 41) % 11);
+    const diff = angleDiff(pBearing, heading);
+    if (Math.abs(diff) > fovDeg() * 0.85) continue;
+    const depth = 0.06 + ((i * 31) % 17) / 18;
+    const x0 = W / 2 + diff * pxPerDeg();
+    const y0 = horizon + Math.pow(depth, 1.35) * (H - horizon);
+    const z = zoom();
+    const sx = W / 2 + (x0 - W / 2) * z, sy = H / 2 + (y0 - H / 2) * z;
+    const rw = (34 + depth * 120) * heightFactor() * z;
+    ctx.fillStyle = i % 2 ? "rgba(46,104,34,0.35)" : "rgba(150,205,96,0.30)";
+    ctx.beginPath(); ctx.ellipse(sx, sy, rw, rw * 0.20, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // شفرات عشب
+  ctx.lineCap = "round";
+  for (let i = 0; i < 130; i++) {
+    const gBearing = i * 2.77 + ((i * 53) % 7);
+    const diff = angleDiff(gBearing, heading);
+    if (Math.abs(diff) > fovDeg() * 0.8) continue;
+    const depth = 0.10 + ((i * 37) % 19) / 20;
+    const x0 = W / 2 + diff * pxPerDeg() + ((i * 29) % 23) - 11;
+    const y0 = horizon + Math.pow(depth, 1.3) * (H - horizon);
+    const z = zoom();
+    const sx = W / 2 + (x0 - W / 2) * z, sy = H / 2 + (y0 - H / 2) * z;
+    if (sy < horizon || sy > H + 10) continue;
+    const bh = (5 + depth * 17) * heightFactor() * z;
+    ctx.strokeStyle = i % 3 ? "rgba(38,92,28,0.75)" : "rgba(140,200,88,0.8)";
+    ctx.lineWidth = Math.max(1, depth * 2.4 * z);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + bh * 0.25, sy - bh * 0.6, sx + bh * 0.55, sy - bh);
+    ctx.moveTo(sx + 3, sy); ctx.quadraticCurveTo(sx + 1, sy - bh * 0.7, sx - bh * 0.3, sy - bh * 0.9);
+    ctx.stroke();
   }
   // صخور وأكياس رمل حول اللاعب
   for (let i = 0; i < 20; i++) {
@@ -719,7 +773,7 @@ function drawSoldier(cx, groundY, hPx, dir, exp, pattern, bob) {
 function drawPerch(s, p) {
   const z = zoom(), w = Math.max(26, p.h * 2.6);
   if (s.perch === "hill") {
-    ctx.fillStyle = "#7c7a52";
+    ctx.fillStyle = "#5d9440";
     ctx.beginPath(); ctx.ellipse(p.x, p.groundY + 3 * z, w, p.h * 0.5, 0, Math.PI, 0); ctx.fill();
     ctx.fillStyle = "rgba(0,0,0,0.15)";
     ctx.beginPath(); ctx.ellipse(p.x, p.groundY + 3 * z, w, p.h * 0.16, 0, 0, Math.PI); ctx.fill();
@@ -754,6 +808,24 @@ function drawSoldierTarget(s, now) {
   const dir = angleDiff(s.targetBearing, s.bearing) >= 0 ? 1 : -1;
   drawPerch(s, p);
   drawSoldier(p.x, p.groundY, p.h, dir, exp, s.pattern, bob);
+  // وميض نار فوهة البندقية لما الجندي يطلق عليك 🔥
+  if (s.muzzleUntil && now < s.muzzleUntil) {
+    const mx = p.x + dir * p.h * 0.58, my = p.groundY - p.h * 0.795 + bob;
+    const fr = p.h * (0.16 + Math.random() * 0.08);
+    const fg = ctx.createRadialGradient(mx, my, 1, mx, my, fr);
+    fg.addColorStop(0, "rgba(255,246,200,1)");
+    fg.addColorStop(0.35, "rgba(255,170,60,0.95)");
+    fg.addColorStop(1, "rgba(255,90,20,0)");
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    for (let k = 0; k < 8; k++) {
+      const ang = (k / 8) * Math.PI * 2 + now * 30;
+      const rr = k % 2 ? fr * 0.45 : fr;
+      const fx = mx + Math.cos(ang) * rr + dir * fr * 0.5, fy = my + Math.sin(ang) * rr * 0.7;
+      if (k === 0) ctx.moveTo(fx, fy); else ctx.lineTo(fx, fy);
+    }
+    ctx.closePath(); ctx.fill();
+  }
   // لمعة سكوب الجندي أحياناً: تنبيه للاعب
   if (now > s.glintAt && now < s.glintAt + 0.35 && exp > 0.6) {
     const gx = p.x + dir * p.h * 0.16, gy = p.groundY - p.h * 0.80;
@@ -890,18 +962,52 @@ function drawBulletScene(nowMs) {
     const tx = W * 0.56, ty = H * 0.44;
     const bx = muzzleX + (tx - muzzleX) * ease;
     const by = muzzleY + (ty - muzzleY) * ease - Math.sin(ease * Math.PI) * H * 0.03;
-    const br = 3 + ease * ease * Math.min(W, H) * 0.055;
+    const br = 4 + ease * ease * Math.min(W, H) * 0.085;   // مقذوف عيار .45 عريض
     // ذيل هوائي
     const grad = ctx.createLinearGradient(bx - br * 9, by, bx, by);
     grad.addColorStop(0, "rgba(255,220,150,0)");
     grad.addColorStop(1, "rgba(255,220,150,0.55)");
     ctx.strokeStyle = grad; ctx.lineWidth = Math.max(2, br * 0.55); ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(bx - br * 9, by + br * 0.4); ctx.lineTo(bx, by); ctx.stroke();
-    // جسم الطلقة
-    const bg = ctx.createRadialGradient(bx - br * 0.3, by - br * 0.3, br * 0.15, bx, by, br);
-    bg.addColorStop(0, "#ffe9b0"); bg.addColorStop(0.55, "#d8a04a"); bg.addColorStop(1, "#7a5416");
+    // مقذوف عيار .45: رأس نحاسي مستدير عريض وجسم معدني يدور ببطء
+    const ang = Math.atan2(ty - muzzleY, tx - muzzleX);
+    // حلقات هواء حول المقذوف
+    ctx.strokeStyle = "rgba(255,240,210,0.35)"; ctx.lineWidth = Math.max(1.5, br * 0.06);
+    for (let k = 1; k <= 3; k++) {
+      ctx.beginPath();
+      ctx.ellipse(bx - Math.cos(ang) * br * k * 0.85, by - Math.sin(ang) * br * k * 0.85,
+                  br * (0.55 + k * 0.22), br * (0.95 + k * 0.3), ang, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(bx, by); ctx.rotate(ang);
+    const bg = ctx.createLinearGradient(0, -br, 0, br);
+    bg.addColorStop(0, "#fff0bc"); bg.addColorStop(0.35, "#e3aa54");
+    bg.addColorStop(0.72, "#a96f24"); bg.addColorStop(1, "#5e3c10");
     ctx.fillStyle = bg;
-    ctx.beginPath(); ctx.ellipse(bx, by, br * 1.35, br * 0.8, Math.atan2(ty - muzzleY, tx - muzzleX), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();                                   // جسم عريض برأس مستدير
+    ctx.moveTo(-br * 1.15, -br * 0.82);
+    ctx.lineTo(br * 0.25, -br * 0.88);
+    ctx.quadraticCurveTo(br * 1.25, -br * 0.72, br * 1.38, 0);
+    ctx.quadraticCurveTo(br * 1.25, br * 0.72, br * 0.25, br * 0.88);
+    ctx.lineTo(-br * 1.15, br * 0.82);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(70,44,10,0.85)"; ctx.lineWidth = Math.max(1, br * 0.05); ctx.stroke();
+    // أخاديد دوران تتحرك على الجسم
+    ctx.strokeStyle = "rgba(90,56,14,0.65)";
+    for (let k = 0; k < 4; k++) {
+      const gx = -br * 0.95 + ((k * 0.55 + ease * 2.2) % 2.0) * br;
+      ctx.beginPath(); ctx.moveTo(gx, -br * 0.8); ctx.quadraticCurveTo(gx + br * 0.22, 0, gx, br * 0.8); ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(255,255,255,0.5)";           // لمعة معدنية
+    ctx.beginPath(); ctx.ellipse(br * 0.35, -br * 0.42, br * 0.75, br * 0.2, -0.15, 0, Math.PI * 2); ctx.fill();
+    if (br > 16) {                                     // نقش العيار
+      ctx.fillStyle = "rgba(66,40,8,0.95)";
+      ctx.font = "900 " + Math.round(br * 0.52) + "px Tahoma, Arial";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(".45", -br * 0.25, br * 0.05);
+    }
+    ctx.restore();
   }
 
   // الارتطام: تشقق الشاشة واحمرار
@@ -930,13 +1036,47 @@ function drawBulletScene(nowMs) {
   ctx.font = "900 " + Math.round(Math.min(34, W * 0.07)) + "px Tahoma, Arial";
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.shadowColor = "rgba(0,0,0,0.85)"; ctx.shadowBlur = 12;
-  ctx.fillText("جندي باقٍ أطلق عليك!", W / 2, H * 0.13);
+  ctx.fillText("مقذوف عيار .45 جاي عليك!", W / 2, H * 0.13);
   ctx.shadowBlur = 0;
 
   if (p >= 1 && pendingEnd) {
     const end = pendingEnd; pendingEnd = null;
     showEnd(end.title, end.rank, end.note);
   }
+}
+
+/* ---------- نيران الجنود ودم اللاعب ---------- */
+function enemyFire(now) {
+  const inView = soldiers.filter(s => s.alive && exposure(s, now) > 0.5 &&
+    Math.abs(angleDiff(s.bearing, heading)) < fovDeg() * 0.62);
+  if (!inView.length) { nextEnemyShotAt = now + 0.7; return; }
+  const s = inView[Math.floor(Math.random() * inView.length)];
+  s.muzzleUntil = now + 0.14;
+  sndEnemyShot();
+  const p = project(s);
+  const dir = angleDiff(s.targetBearing, s.bearing) >= 0 ? 1 : -1;
+  const mx = p.x + dir * p.h * 0.58, my = p.groundY - p.h * 0.795;
+  // توازن: إصابة أساسية 34%، وتزيد وانت بالسكوب مكشوف، وتنقص مع البعد
+  let chance = 0.34 + (zoom() > 1 ? 0.13 : 0) - Math.max(0, (s.dist - 220)) / 1600;
+  chance = Math.max(0.16, Math.min(0.55, chance));
+  const hit = Math.random() < chance;
+  const tx = hit ? W / 2 : W / 2 + (Math.random() - 0.5) * W * 0.55;
+  const ty = hit ? H / 2 : H / 2 + (Math.random() - 0.5) * H * 0.5;
+  enemyTracer = { x1: mx, y1: my, x2: tx, y2: ty, until: performance.now() + 150, hit };
+  if (hit) {
+    const dmg = 6 + Math.floor(Math.random() * 6);      // 6..11 من الدم
+    health = Math.max(0, health - dmg);
+    lastDamageAt = now;
+    damageFlashUntil = performance.now() + 320;
+    shakeUntil = performance.now() + 160;
+    sndHurt();
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+    toast("🔥 أصابوك! دمك " + health);
+    updateHud();
+    if (health <= 0) { finishLocal("blood"); return; }
+  }
+  const alive = soldiers.filter(x => x.alive).length;
+  nextEnemyShotAt = now + Math.max(1.5, 3.6 - alive * 0.09) + Math.random() * 1.3;
 }
 
 /* ---------- الحلقة الرئيسية ---------- */
@@ -965,6 +1105,8 @@ function frame(ts) {
   breathFill.style.background = breathLocked ? "#c0392b" : "#e0a458";
 
   soldiers.forEach(s => updateSoldier(s, dt, now));
+  if (now >= nextEnemyShotAt) enemyFire(now);
+  if (state !== "playing") return;
 
   let shX = 0, shY = 0;
   if (ts < shakeUntil) { shX = (Math.random() - 0.5) * 7; shY = -Math.random() * 7; }
@@ -978,7 +1120,19 @@ function frame(ts) {
     ctx.strokeStyle = "rgba(255,230,160,0.85)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(W / 2, H); ctx.lineTo(tracer.x, tracer.y); ctx.stroke();
   }
+  if (enemyTracer && ts < enemyTracer.until) {
+    ctx.strokeStyle = enemyTracer.hit ? "rgba(255,120,90,0.95)" : "rgba(255,214,140,0.8)";
+    ctx.lineWidth = 2.5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(enemyTracer.x1, enemyTracer.y1);
+    ctx.lineTo(enemyTracer.x2, enemyTracer.y2); ctx.stroke();
+  }
   ctx.restore();
+  if (ts < damageFlashUntil) {
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.22, W / 2, H / 2, Math.max(W, H) * 0.72);
+    vg.addColorStop(0, "rgba(200,30,20,0)");
+    vg.addColorStop(1, "rgba(200,30,20,0.55)");
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  }
   const aim = drawScope(now);
   drawNearestArrow();
   updateRangefinder(aim);
@@ -1007,6 +1161,8 @@ function updateHud() {
   timerVal.textContent = Math.ceil(timeLeft);
   timerBox.classList.toggle("low", timeLeft <= 10);
   ammoVal.textContent = "▮".repeat(ammo) + "▯".repeat(MAG_SIZE - ammo);
+  healthVal.textContent = health;
+  healthFill.style.width = health + "%";
   reloadBtn.classList.toggle("needs", ammo === 0 && !reloading);
 }
 
@@ -1134,6 +1290,8 @@ window.addEventListener("keydown", e => {
 function startRound(seed) {
   initAudio();
   score = 0; hits = 0; shots = 0; ammo = MAG_SIZE;
+  health = 100; enemyTracer = null; damageFlashUntil = 0;
+  nextEnemyShotAt = performance.now() / 1000 + 2.6; lastDamageAt = -99;
   oppHits = 0; oppFinish = null; myFinish = null;
   oppRematch = false; myRematch = false;
   clearTimeout(finishWaitTimer);
@@ -1159,12 +1317,18 @@ function finishLocal(reason) {
   if (mode === "solo") {
     if (reason === "all15") {
       endWithWin("🏆 فزت!", "اصطدت الـ15 جندياً كلهم قبل انتهاء الوقت");
+    } else if (reason === "blood") {
+      endWithBullet("خسرت", "خلص دمك من نيران الجنود 🔥");
     } else {
       endWithBullet("خسرت", "خلصت الـ60 ثانية وبقي جنود أحياء");
     }
     return;
   }
   sendNet({ type: "finish", hits, reason });
+  if (reason === "blood") {
+    endWithBullet("خسرت", "خلص دمك من نيران الجنود 🔥");
+    return;
+  }
   if (reason === "all15") {
     endWithWin("🏆 فزت!", "اصطدت جنود خصمك الـ15 كلهم");
     return;
@@ -1207,7 +1371,7 @@ function endWithBullet(title, rank) {
   bulletShooter = soldiers.find(s => s.alive) || null;
   bulletStart = performance.now();
   drawBulletScene.buzzed = false;
-  pendingEnd = { title, rank, note: "جندي باقٍ قنصك بعد انتهاء الوقت" };
+  pendingEnd = { title, rank, note: "مقذوف عيار .45 بحركة بطيئة قنصك" };
   sndSlowBullet();
 }
 function showEnd(title, rank, note) {
@@ -1286,7 +1450,10 @@ function setupConn(c) {
     } else if (msg.type === "finish") {
       oppFinish = { hits: msg.hits, reason: msg.reason };
       oppHits = msg.hits; updateHud();
-      if (msg.reason === "all15" && state === "playing") {
+      if (msg.reason === "blood" && state === "playing") {
+        myFinish = { hits, reason: "time" };
+        endWithWin("🏆 فزت!", "خلص دم خصمك من نيران جنودك 🔥");
+      } else if (msg.reason === "all15" && state === "playing") {
         myFinish = { hits, reason: "time" };
         endWithBullet("خسرت", "خصمك اصطاد جنودك الـ15 كلهم");
       } else if (myFinish && state === "ended") {
@@ -1443,7 +1610,9 @@ $("menuBtn").addEventListener("click", () => {
 /* خطافات اختبار داخلية (لا تظهر للاعب) */
 window.__falconTest = {
   wrapAngle, angleDiff, setZoom, startRound, fire, finishLocal,
-  getState: () => ({ state, mode, hits, oppHits, zoom: zoom(),
+  enemyFire,
+  setHealth: n => { health = n; },
+  getState: () => ({ state, mode, hits, oppHits, health, zoom: zoom(),
     soldiers: soldiers.length, alive: soldiers.filter(s => s.alive).length,
     bearings: soldiers.map(s => s.bearing),
     dists: soldiers.map(s => s.dist),

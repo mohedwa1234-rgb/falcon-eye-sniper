@@ -8,6 +8,10 @@ const cors = {
 };
 
 export default async (req) => {
+  try { return await handle(req); }
+  catch (e) { return new Response("relay error: " + (e && e.message), { status: 500, headers: cors }); }
+}
+async function handle(req) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const u = new URL(req.url);
   if (u.pathname === "/health" || u.pathname.endsWith("/health")) {

@@ -1439,6 +1439,13 @@ function startRound(seed, waiting, opts) {
   fireBtn.classList.toggle("waiting", waitingFriend);
   fireBtn.innerHTML = waitingFriend ? "⏳ بانتظار<br>صديقك" : "إطلاق<br>نار";
   updateHud();
+  if (mode !== "solo" && !waitingFriend) {
+    // مباني مقابل مباني: فريقك بجهة والفريق الثاني بالجهة المقابلة
+    const ownSide = myTeam === "A" ? mySpot.b < 15 : mySpot.b >= 15;
+    if (!ownSide) mySpot = { b: myTeam === "A" ? 7 : 22, r: 1, c: 1 };
+    heading = myTeam === "A" ? 270 : 90;
+    sendPresence();
+  }
   $("hideBtn").style.display = mode === "solo" ? "none" : "block";
   $("hideBtn").textContent = "🙈 اختباء";
   $("spectateBtn").style.display = "none";
@@ -1889,6 +1896,8 @@ canvas.addEventListener("pointerup", e => {
   const relY = (e.clientY - (horizon - bh)) / Math.max(bh, 1);
   const row = relY < 0.02 ? -1 : Math.max(0, Math.min(4, Math.floor(relY / 0.2)));
   const col = Math.max(0, Math.min(2, Math.floor(((e.clientX / W) % 0.34) / 0.12)));
+  const ownSide = myTeam === "A" ? bestB < 15 : bestB >= 15;
+  if (!ownSide) { toast("هاي مباني الفريق الثاني 🏠 اختر مكانك من مباني فريقك بالجهة المقابلة"); return; }
   mySpot = { b: bestB, r: row, c: col };
   if (!waitingFriend) lastMoveAt = nowS;
   toast(row < 0 ? "مكانك: فوق سطح المبنى 🏠" : "مكانك: داخل المبنى عند الشباك 🪟");

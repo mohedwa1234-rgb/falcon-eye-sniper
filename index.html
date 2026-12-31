@@ -1470,7 +1470,7 @@ const BROKERS = [
 ];
 let ntfySource = null;
 const RELAY = new URLSearchParams(location.search).get("relay") ||
-  "https://falcon-eye-relay.onrender.com";
+  "https://falcon-eye-relay.netlify.app";
 let relayAfter = 0, relayTimer = null;
 function relayPoll(onReady) {
   clearInterval(relayTimer);
@@ -1500,7 +1500,7 @@ function makeRoomCode() {
   return code;
 }
 function inviteLink(code) {
-  return location.href.split(/[?#]/)[0] + "?room=" + code + "&v=7";
+  return location.href.split(/[?#]/)[0] + "?room=" + code + "&v=8";
 }
 function roomTopic() { return "falcon-eye-sniper/room/" + roomCode.toLowerCase(); }
 function netStatus(msg) { $("netStatus").textContent = msg; }

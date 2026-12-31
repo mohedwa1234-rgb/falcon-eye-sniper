@@ -251,7 +251,7 @@
   </div>
 </div>
 
-<script src="peerjs.min.js"></script>
+<script src="mqtt.min.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -259,7 +259,7 @@
    لعبة أصلية بالكامل: كل الرسوم والأصوات مولّدة بالكود.
    15 جندياً صغيراً وبعيداً حول اللاعب 360° وبدون مؤشر اتجاه،
    يتحركون ويختبئون على تلال وأسطح وأبراج، 60 ثانية، سكوب مع
-   زر فك تصويب، لعب مفرد وواحد ضد واحد عبر PeerJS برابط دعوة.
+   زر فك تصويب، لعب مفرد وواحد ضد واحد عبر غرفة برابط دعوة.
    ============================================================ */
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -296,7 +296,7 @@ let bulletStart = 0, bulletShooter = null, pendingEnd = null;
 
 /* ---------- الشبكة (واحد ضد واحد) ---------- */
 let mode = "solo";                // solo | host | guest
-let peer = null, conn = null, roomCode = "";
+let netClient = null, roomCode = "", myNetId = Math.random().toString(36).slice(2, 10);
 let oppHits = 0, oppFinish = null, myFinish = null;
 let oppRematch = false, myRematch = false, finishWaitTimer = null;
 let hostRetries = 0;
@@ -1443,7 +1443,18 @@ $("camToggleBtn").addEventListener("click", () => {
   sndClick();
 });
 
-/* ---------- الشبكة: دعوة صديق عبر PeerJS ---------- */
+/* ---------- الشبكة: غرفة واحد ضد واحد عبر وسيط رسائل عام ----------
+   رسائل اللعبة صغيرة (بدء/إصابة/نهاية)، فتمر عبر وسيط MQTT عام
+   باتصال آمن، مع بدائل إذا تعذّر وسيط. لا حسابات ولا بيانات شخصية. */
+const BROKERS = [
+  "wss://mqtt.eclipseprojects.io/mqtt",
+  "wss://broker.emqx.io:8084/mqtt",
+  "wss://broker.hivemq.com:8884/mqtt",
+  "wss://test.mosquitto.org:8081/mqtt"
+];
+let ntfySource = null;
+function ntfyTopic() { return "falcon-eye-sniper-room-" + roomCode.toLowerCase(); }
+let readyTimer = null, seenMsgs = new Set();
 function makeRoomCode() {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   let code = "";
@@ -1453,20 +1464,7 @@ function makeRoomCode() {
 function inviteLink(code) {
   return location.href.split(/[?#]/)[0] + "?room=" + code;
 }
-function peerIdFor(code) { return "falcon-eye-sniper-" + code.toLowerCase(); }
-const PEER_CONFIG = { config: { iceServers: [
-  { urls: "stun:stun.l.google.com:19302" },
-  { urls: "stun:stun1.l.google.com:19302" },
-  { urls: "stun:stun.cloudflare.com:3478" }
-] } };
-let guestStarted = false, readyTimer = null;
-function hostStartBattle() {
-  if (mode !== "host" || state === "playing") return;
-  const seed = Math.floor(Math.random() * 1e9);
-  sendNet({ type: "start", seed });
-  setTimeout(() => sendNet({ type: "start", seed }), 600);
-  startRound(seed);
-}
+function roomTopic() { return "falcon-eye-sniper/room/" + roomCode.toLowerCase(); }
 function netStatus(msg) { $("netStatus").textContent = msg; }
 function enterRoom(tag) {
   $("startScreen").style.display = "none";
@@ -1477,7 +1475,8 @@ function enterRoom(tag) {
 }
 function leaveRoom() {
   clearInterval(readyTimer);
-  if (peer) { try { peer.destroy(); } catch (e) {} peer = null; conn = null; }
+  if (netClient) { try { netClient.end(true); } catch (e) {} netClient = null; }
+  if (ntfySource) { try { ntfySource.close(); } catch (e) {} ntfySource = null; }
   mode = "solo"; state = "menu";
   $("roomScreen").style.display = "none";
   $("invitePanel").style.display = "none";
@@ -1489,128 +1488,143 @@ function friendArrived() {
   slot.innerHTML = '<span class="who">⚔️</span>صديقك<br>دخل الغرفة ✅';
 }
 function sendNet(obj) {
-  if (conn && conn.open) { try { conn.send(obj); } catch (e) { /* تجاهل */ } }
+  obj.from = myNetId;
+  obj.mid = myNetId + "-" + Date.now() + "-" + Math.floor(Math.random() * 1e6);
+  const body = JSON.stringify(obj);
+  if (netClient && netClient.connected) {
+    try { netClient.publish(roomTopic(), body, { qos: 1 }); } catch (e) {}
+  }
+  // قناة احتياطية عبر HTTPS عادي إذا حُجبت المنافذ الأخرى
+  try {
+    fetch("https://ntfy.sh/" + ntfyTopic(), { method: "POST", body, keepalive: true }).catch(() => {});
+  } catch (e) {}
 }
-function setupConn(c) {
-  conn = c;
-  c.on("data", msg => {
-    if (!msg || typeof msg !== "object") return;
-    if (msg.type === "ready") {
-      hostStartBattle();
-    } else if (msg.type === "start") {
-      if (state !== "playing") startRound(msg.seed);
-    } else if (msg.type === "hit") {
-      oppHits = msg.hits; updateHud();
-      toast("خصمك أصاب جندياً! (" + oppHits + "/" + TOTAL_SOLDIERS + ")");
-    } else if (msg.type === "finish") {
-      oppFinish = { hits: msg.hits, reason: msg.reason };
-      oppHits = msg.hits; updateHud();
-      if (msg.reason === "blood" && state === "playing") {
-        myFinish = { hits, reason: "time" };
-        endWithWin("🏆 فزت!", "خلص دم خصمك من نيران جنودك 🔥");
-      } else if (msg.reason === "all15" && state === "playing") {
-        myFinish = { hits, reason: "time" };
-        endWithBullet("خسرت", "خصمك اصطاد جنودك الـ15 كلهم");
-      } else if (myFinish && state === "ended") {
-        decideVersus();
-      }
-    } else if (msg.type === "rematch") {
-      oppRematch = true;
-      toast("صديقك بدو جولة ثانية ⚔️");
-      checkRematch();
+function connectNtfy(onReady) {
+  try {
+    if (ntfySource) ntfySource.close();
+    ntfySource = new EventSource("https://ntfy.sh/" + ntfyTopic() + "/sse");
+    ntfySource.onopen = () => onReady();
+    ntfySource.onmessage = ev => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (data && data.event === "message" && data.message) handleNetMsg(JSON.parse(data.message));
+      } catch (e) {}
+    };
+    ntfySource.onerror = () => {};
+  } catch (e) {}
+}
+function hostStartBattle() {
+  if (mode !== "host" || state === "playing") return;
+  friendArrived();
+  const seed = Math.floor(Math.random() * 1e9);
+  sendNet({ type: "start", seed });
+  setTimeout(() => sendNet({ type: "start", seed }), 700);
+  startRound(seed);
+}
+function handleNetMsg(msg) {
+  if (!msg || typeof msg !== "object" || msg.from === myNetId) return;
+  if (msg.mid) {
+    if (seenMsgs.has(msg.mid)) return;
+    seenMsgs.add(msg.mid);
+    if (seenMsgs.size > 300) seenMsgs.clear();
+  }
+  if (msg.type === "ready") {
+    if (mode === "host") { netStatus("صديقك وصل! بنبدأ المعركة…"); hostStartBattle(); }
+  } else if (msg.type === "start") {
+    if (state !== "playing") { friendArrived(); startRound(msg.seed); }
+  } else if (msg.type === "hit") {
+    oppHits = msg.hits; updateHud();
+    toast("خصمك أصاب جندياً! (" + oppHits + "/" + TOTAL_SOLDIERS + ")");
+  } else if (msg.type === "finish") {
+    oppFinish = { hits: msg.hits, reason: msg.reason };
+    oppHits = msg.hits; updateHud();
+    if (msg.reason === "blood" && state === "playing") {
+      myFinish = { hits, reason: "time" };
+      endWithWin("🏆 فزت!", "خلص دم خصمك من نيران جنودك 🔥");
+    } else if (msg.reason === "all15" && state === "playing") {
+      myFinish = { hits, reason: "time" };
+      endWithBullet("خسرت", "خصمك اصطاد جنودك الـ15 كلهم");
+    } else if (myFinish && state === "ended") {
+      decideVersus();
     }
-  });
-  c.on("close", () => {
-    if (state === "playing") toast("انقطع اتصال صديقك — كمّل جولتك لحالك");
-    if (myFinish && state === "ended") decideVersus();
-  });
-  c.on("error", () => toast("صار خطأ بالاتصال مع صديقك"));
+  } else if (msg.type === "rematch") {
+    oppRematch = true;
+    toast("صديقك بدو جولة ثانية ⚔️");
+    checkRematch();
+  }
 }
 function checkRematch() {
-  if (mode === "host" && myRematch && oppRematch && conn && conn.open) {
+  if (mode === "host" && myRematch && oppRematch && netClient && netClient.connected) {
     const seed = Math.floor(Math.random() * 1e9);
     sendNet({ type: "start", seed });
     startRound(seed);
   }
 }
-function peerUnavailable() {
-  return typeof Peer === "undefined";
+function connectRoom(onReady) {
+  let readyFired = false;
+  const fireReady = () => { if (!readyFired) { readyFired = true; onReady(); } };
+  connectNtfy(fireReady);
+  if (typeof mqtt === "undefined") return;
+  onReady = fireReady;
+  if (netClient) { try { netClient.end(true); } catch (e) {} netClient = null; }
+  let idx = 0, settled = false;
+  const tryBroker = () => {
+    if (idx >= BROKERS.length) {
+      netStatus("ما قدرنا نوصل لخدمة الغرف. تأكد من الإنترنت وجرّب مرة ثانية، أو العب مفرد.");
+      return;
+    }
+    const client = mqtt.connect(BROKERS[idx], {
+      clientId: "falcon-" + myNetId + "-" + Math.floor(Math.random() * 1e6),
+      connectTimeout: 7000, reconnectPeriod: 0, clean: true
+    });
+    netClient = client;
+    const failTimer = setTimeout(() => {
+      if (!settled) { try { client.end(true); } catch (e) {} idx++; tryBroker(); }
+    }, 5500);
+    client.on("connect", () => {
+      client.subscribe(roomTopic(), { qos: 1 }, err => {
+        if (err) { clearTimeout(failTimer); idx++; tryBroker(); return; }
+        settled = true;
+        clearTimeout(failTimer);
+        onReady();
+      });
+    });
+    client.on("message", (topic, payload) => {
+      try { handleNetMsg(JSON.parse(payload.toString())); } catch (e) {}
+    });
+    client.on("error", () => {
+      if (!settled) { clearTimeout(failTimer); try { client.end(true); } catch (e) {} idx++; tryBroker(); }
+    });
+  };
+  tryBroker();
 }
 async function hostGame() {
-  enterRoom("إنت داخل الغرفة، ابعت الرابط لصديقك من هون وضل فاتح هاي الشاشة");
-  await ensureCamera();
-  if (peerUnavailable()) {
-    $("invitePanel").style.display = "block";
-    netStatus("ما قدرنا نحمّل خدمة الاتصال. تأكد من الإنترنت وجرّب مرة ثانية، أو العب مفرد.");
-    return;
-  }
   mode = "host";
   roomCode = makeRoomCode();
   enterRoom("إنت داخل الغرفة، ابعت الرابط لصديقك من هون وضل فاتح هاي الشاشة");
   $("inviteLink").value = inviteLink(roomCode);
   netStatus("بنجهّز الغرفة…");
-  if (peer) { try { peer.destroy(); } catch (e) {} }
-  peer = new Peer(peerIdFor(roomCode), PEER_CONFIG);
-  peer.on("open", () => {
-    netStatus("الغرفة جاهزة ✅ ابعت الرابط لصديقك وضل فاتح هاي الصفحة، وبس يفتح الرابط بيدخل وبتبدأ المعركة لحالها.");
-  });
-  peer.on("connection", c => {
-    setupConn(c);
-    friendArrived();
-    netStatus("صديقك وصل! بنبدأ المعركة…");
-    c.on("open", () => hostStartBattle());
-  });
-  peer.on("error", err => {
-    if (err && err.type === "unavailable-id" && hostRetries < 3) {
-      hostRetries++;
-      hostGame();
-    } else {
-      netStatus("ما قدرنا ننشئ الغرفة. تأكد من الإنترنت وجرّب مرة ثانية، أو العب مفرد.");
-    }
+  await ensureCamera();
+  connectRoom(() => {
+    netStatus("الغرفة جاهزة ✅ ابعت الرابط لصديقك من هون وضل فاتح هاي الشاشة، وبس يفتح الرابط بيدخل وبتبدأ المعركة لحالها.");
   });
 }
-async function joinGame(code, attempt) {
-  attempt = attempt || 0;
-  await ensureCamera();
-  if (peerUnavailable()) {
-    $("invitePanel").style.display = "block";
-    netStatus("ما قدرنا نحمّل خدمة الاتصال. تأكد من الإنترنت وجرّب مرة ثانية، أو العب مفرد.");
-    return;
-  }
+async function joinGame(code) {
   mode = "guest";
   roomCode = code;
   enterRoom("إنت داخل غرفة صديقك، بنوصلك فيه وبتبدأ المعركة لحالها");
   $("inviteLink").value = inviteLink(code);
   netStatus("بنتصل بغرفة صديقك…");
-  if (peer) { try { peer.destroy(); } catch (e) {} }
-  peer = new Peer(PEER_CONFIG);
-  let joined = false;
-  peer.on("open", () => {
-    const c = peer.connect(peerIdFor(code), { reliable: true });
-    setupConn(c);
-    c.on("open", () => {
-      joined = true;
-      friendArrived();
-      netStatus("اتصلت بصديقك ✅ المعركة بتبدأ هلا…");
+  await ensureCamera();
+  connectRoom(() => {
+    friendArrived();
+    netStatus("وصلت الغرفة ✅ بنستنى صديقك يبدأ المعركة…");
+    sendNet({ type: "ready" });
+    clearInterval(readyTimer);
+    readyTimer = setInterval(() => {
+      if (state === "playing") { clearInterval(readyTimer); return; }
       sendNet({ type: "ready" });
-      clearInterval(readyTimer);
-      readyTimer = setInterval(() => {
-        if (state === "playing") { clearInterval(readyTimer); return; }
-        sendNet({ type: "ready" });
-      }, 2000);
-    });
-    setTimeout(() => {
-      if (!joined) netStatus("ما قدرنا نوصل لغرفة صديقك. تأكد إنه فاتح اللعبة والرابط صحيح، أو العب مفرد.");
-    }, 14000);
-  });
-  peer.on("error", err => {
-    if (joined) return;
-    if (err && err.type === "peer-unavailable" && attempt < 8) {
-      netStatus("غرفة صديقك لسا مش مفتوحة… بنعيد المحاولة لحالنا، خليك فاتح هاي الصفحة وخليه يفتح الغرفة.");
-      setTimeout(() => { if (state !== "playing") joinGame(code, attempt + 1); }, 5000);
-    } else {
-      netStatus("ما قدرنا نوصل لغرفة صديقك. خليه يفتح اللعبة ويكبس «دعوة صديق» ويضل فاتح الصفحة، ويبعتلك الرابط الجديد.");
-    }
+    }, 2000);
   });
 }
 
@@ -1657,7 +1671,7 @@ $("againBtn").addEventListener("click", () => {
 $("leaveRoomBtn").addEventListener("click", leaveRoom);
 $("menuBtn").addEventListener("click", () => {
   state = "menu"; mode = "solo";
-  if (peer) { try { peer.destroy(); } catch (e) {} peer = null; conn = null; }
+  if (netClient) { try { netClient.end(true); } catch (e) {} netClient = null; }
   $("invitePanel").style.display = "none";
   $("roomScreen").style.display = "none";
   $("endScreen").style.display = "none";

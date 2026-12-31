@@ -120,12 +120,15 @@
   #endScreen{display:none}
   #camMsg{color:#ffb59d;font-size:14px;min-height:20px;margin:0 0 6px}
   #roomScreen{display:none}
-  #waitBanner{position:fixed;top:calc(64px + env(safe-area-inset-top));right:50%;
+  #waitBanner{pointer-events:none;position:fixed;top:calc(64px + env(safe-area-inset-top));right:50%;
     transform:translateX(50%);z-index:8;width:min(94vw,440px);display:none;
     background:var(--panel);border:1px solid var(--amber);border-radius:18px;
     padding:12px 14px;text-align:center;box-shadow:0 10px 34px rgba(0,0,0,.6)}
   #waitBanner .ttl{font-weight:900;font-size:17px;margin-bottom:8px}
   #fireBtn.waiting{background:#5a5548;opacity:.75}
+  #waitBanner button,#waitBanner input{pointer-events:auto}
+  #hideBtn{position:fixed;left:12px;bottom:210px;z-index:9}
+  #spectateBtn{position:fixed;left:12px;bottom:262px;z-index:9}
   .room-players{display:flex;gap:10px;margin:0 0 14px}
   .room-slot{flex:1;background:rgba(255,255,255,.06);border:1px solid var(--line);
     border-radius:16px;padding:14px 8px;font-weight:800;line-height:1.7}
@@ -1198,7 +1201,7 @@ function frame(ts) {
     if (cur && typeof cur.heading === "number") { heading = cur.heading; pitch = cur.pitch; }
   }
   soldiers.forEach(s => updateSoldier(s, dt, now));
-  if (!waitingFriend && now >= nextEnemyShotAt) enemyFire(now);
+  if (!waitingFriend && !eliminated && now >= nextEnemyShotAt) enemyFire(now);
   if (state !== "playing") return;
 
   let shX = 0, shY = 0;
@@ -2028,6 +2031,7 @@ window.__falconTest = {
   inviteLink,
   project, exposure, updateSoldier, nearestArrowInfo,
   getSoldiers: () => soldiers,
+  getPlayers: () => ({ myTeam, mySpot, myHidden, eliminated, remotePlayers, selectedBuilding }),
   setBreathHeld: v => { breathHeld = v; }
 };
 </script>

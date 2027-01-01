@@ -2,7 +2,7 @@
 // POST /room/:code/msg  {json}        -> {ok, seq}
 // GET  /room/:code/msgs?after=N       -> {msgs:[...], next}
 const http = require("http");
-const rooms = new Map(); // code -> {seq, msgs:[{seq, body, at}], at}
+const rooms = new Map(); const registry = new Map(); // code -> {seq, msgs:[{seq, body, at}], at}
 
 function room(code) {
   let r = rooms.get(code);
@@ -25,6 +25,18 @@ const server = http.createServer((req, res) => {
   if (u.pathname === "/" || u.pathname === "/health") {
     res.writeHead(200, { "Content-Type": "text/plain" });
     return res.end("falcon-eye-relay ok rooms=" + rooms.size);
+  }
+  if (u.pathname === "/rooms") {
+    const now = Date.now();
+    for (const [k,v] of registry) if (now - v.at > 90000) registry.delete(k);
+    if (req.method === "POST") {
+      let body=""; req.on("data",c=>body+=c); req.on("end",()=>{
+        try{ const b=JSON.parse(body); if(b.code) registry.set(String(b.code).toUpperCase(),{code:String(b.code).toUpperCase(),players:b.players||1,at:now}); }catch(e){}
+        res.writeHead(200,{"Content-Type":"application/json"}); res.end('{"ok":true}');
+      }); return;
+    }
+    res.writeHead(200,{"Content-Type":"application/json","Cache-Control":"no-store"});
+    return res.end(JSON.stringify([...registry.values()]));
   }
   if (!m) { res.writeHead(404); return res.end("not found"); }
   const r = room(m[1].toLowerCase());

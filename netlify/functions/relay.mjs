@@ -17,6 +17,19 @@ async function handle(req) {
   if (u.pathname === "/health" || u.pathname.endsWith("/health")) {
     return new Response("falcon-eye-relay ok", { headers: cors });
   }
+  if (u.pathname === "/rooms") {
+    const store = getStore("falcon-rooms");
+    const reg = (await store.get("__rooms__", { type: "json" })) || {};
+    const now = Date.now();
+    for (const k in reg) if (now - reg[k].at > 90000) delete reg[k];
+    if (req.method === "POST") {
+      const b = await req.json().catch(() => ({}));
+      if (b.code) reg[String(b.code).toUpperCase()] = { code: String(b.code).toUpperCase(), players: b.players || 1, at: now };
+      await store.setJSON("__rooms__", reg);
+      return Response.json({ ok: true }, { headers: cors });
+    }
+    return Response.json(Object.values(reg), { headers: { ...cors, "Cache-Control": "no-store" } });
+  }
   const m = u.pathname.match(/\/room\/([A-Za-z0-9-]{4,12})\/(msg|msgs)$/);
   if (!m) return new Response("not found", { status: 404, headers: cors });
   const store = getStore("falcon-rooms");
@@ -43,4 +56,4 @@ async function handle(req) {
   return new Response(null, { status: 405, headers: cors });
 };
 
-export const config = { path: ["/room/*", "/health"] };
+export const config = { path: ["/room/*", "/health", "/rooms"] };

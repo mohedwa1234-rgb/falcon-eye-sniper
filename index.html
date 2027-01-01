@@ -1659,7 +1659,7 @@ const BROKERS = [
 ];
 let ntfySource = null;
 let RELAY = new URLSearchParams(location.search).get("relay") ||
-  "https://falcon-eye-relay.netlify.app";
+  "https://falcon-eye-relay.onrender.com";
 let relayAfter = 0, relayTimer = null;
 function relayPoll(onReady) {
   clearInterval(relayTimer);

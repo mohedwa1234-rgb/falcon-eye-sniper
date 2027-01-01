@@ -273,7 +273,7 @@
       <button class="btn-ghost soloTimeBtn" data-t="300" style="flex:1">5 دقائق</button>
     </div>
     <button class="btn-main" id="soloBtn">🎯 العب مفرد</button>
-    <button class="btn-duel" id="camModeBtn">📷 وضع القناص بالكاميرا — أرض واقع</button>
+    <button class="btn-duel" id="camModeBtn">📷 قناص أرض واقع — غرفة محلية بدون نت</button>
     <button class="btn-duel" id="inviteBtn">⚔️ دعوة صديق — واحد ضد واحد</button>
     <button class="btn-duel" id="joinBtn">⚔️ انضم لغرفة صديقك</button>
     <button class="btn-duel" id="localHostBtn">📶 الخطوة 1: أنشئ سيرفر محلي (بدون نت)</button>
@@ -282,7 +282,7 @@
         style="flex:1;padding:12px;border-radius:12px;border:1px solid #555;background:#1a211a;color:#fff;font-size:16px;text-align:center">
       <button class="btn-duel" id="localJoinBtn" style="flex:1">📶 الخطوة 2: ادخل برقم السيرفر</button>
     </div>
-    <p class="note" style="font-weight:bold">إصدار اللعبة: 1.11</p>
+    <p class="note" style="font-weight:bold">إصدار اللعبة: 1.12</p>
     <p class="note">الكاميرا اختيارية وتُستخدم كخلفية فقط على جهازك، ولا تُحفظ أو تُرسل أي صورة.</p>
     </div>
   </div>
@@ -1958,10 +1958,9 @@ $("soloBtn").addEventListener("click", async () => {
 });
 $("inviteBtn").addEventListener("click", () => { hostRetries = 0; hostGame(); });
 $("camModeBtn").addEventListener("click", async () => {
-  mode = "host"; cameraMode = true;
-  useCamera = true; await ensureCamera();
-  toast("وضع القناص بالكاميرا 📷 ادعُ أصحابك واقنصوا بعض على أرض الواقع");
-  hostGame();
+  cameraMode = true; useCamera = true;
+  toast("قناص أرض واقع 📷 غرفة محلية: افتح نقطة الاتصال، وأصحابك بيتصلوا فيها وبيكتبوا رقم السيرفر");
+  $("localHostBtn").click();
 });
 $("startBattleBtn").addEventListener("click", () => hostStartBattle());
 document.querySelectorAll(".timeBtn").forEach(b => b.addEventListener("click", () => {
@@ -2042,7 +2041,7 @@ $("localJoinBtn").addEventListener("click", async () => {
   const ip = $("localIp").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   if (!ip) { toast("اكتب رقم السيرفر اللي عطاك إياه صاحبك 📶"); return; }
   RELAY = "http://" + (ip.includes(":") ? ip : ip + ":8765");
-  mode = "guest"; roomCode = "LOCAL1";
+  mode = "guest"; roomCode = "LOCAL1"; cameraMode = true; useCamera = true;
   await ensureCamera();
   startRound(Math.floor(Math.random() * 1e9), true);
   enterRoom("📶 دخلت الغرفة المحلية — زر الإطلاق معلّق لحد ما تبدأ المعركة");

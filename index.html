@@ -228,6 +228,8 @@
   </div>
 </div>
 
+<button id="backBtn" style="position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:30;width:46px;height:46px;border-radius:50%;border:1px solid #555;background:rgba(20,26,18,.85);color:#fff;font-size:22px;display:none">➡️</button>
+<canvas id="minimap" width="92" height="92" style="position:fixed;bottom:12px;right:12px;z-index:8;display:none;border-radius:50%;background:rgba(15,20,14,.72);border:1px solid #556"></canvas>
 <div class="screen" id="startScreen">
   <div class="card">
     <h1>عين الصقر</h1>
@@ -265,6 +267,8 @@
     <div id="tab-play">
     <p id="camMsg"></p>
     <button class="btn-ghost" id="camToggleBtn">📷 الكاميرا: مطفأة</button>
+    <input id="playerName" placeholder="اسمك باللعبة" maxlength="16"
+      style="width:100%;padding:12px;border-radius:12px;border:1px solid #555;background:#1a211a;color:#fff;font-size:16px;text-align:center;margin-bottom:8px">
     <div id="soloTimePick" style="display:flex;gap:6px;align-items:center">
       <span class="note">وقت المفرد:</span>
       <button class="btn-ghost soloTimeBtn" data-t="60" style="flex:1">دقيقة</button>
@@ -273,6 +277,13 @@
       <button class="btn-ghost soloTimeBtn" data-t="300" style="flex:1">5 دقائق</button>
     </div>
     <button class="btn-main" id="soloBtn">🎯 العب مفرد</button>
+    <button class="btn-duel" id="quickBtn">⚡ مباراة سريعة — ادخل أقرب غرفة</button>
+    <button class="btn-duel" id="dailyBtn">📅 التحدي اليومي — 20 جندي بدقيقة ونصف</button>
+    <div style="display:flex;gap:6px">
+      <button class="btn-ghost weaponBtn" data-w="standard" style="flex:1">قناص عادي</button>
+      <button class="btn-ghost weaponBtn" data-w="fast" style="flex:1">تعبئة سريعة 🔓1000</button>
+      <button class="btn-ghost weaponBtn" data-w="scope" style="flex:1">سكوب 12x 🔓3000</button>
+    </div>
     <button class="btn-duel" id="camModeBtn">📷 قناص أرض واقع — غرفة محلية بدون نت</button>
     <button class="btn-duel" id="inviteBtn">⚔️ دعوة صديق — واحد ضد واحد</button>
     <button class="btn-duel" id="joinBtn">⚔️ انضم لغرفة صديقك</button>
@@ -282,7 +293,7 @@
         style="flex:1;padding:12px;border-radius:12px;border:1px solid #555;background:#1a211a;color:#fff;font-size:16px;text-align:center">
       <button class="btn-duel" id="localJoinBtn" style="flex:1">📶 الخطوة 2: ادخل برقم السيرفر</button>
     </div>
-    <p class="note" style="font-weight:bold">إصدار اللعبة: 1.12</p>
+    <p class="note" style="font-weight:bold">إصدار اللعبة: 1.13</p>
     <p class="note">الكاميرا اختيارية وتُستخدم كخلفية فقط على جهازك، ولا تُحفظ أو تُرسل أي صورة.</p>
     </div>
   </div>
@@ -340,8 +351,10 @@ const healthVal = $("healthVal"), healthFill = $("healthFill");
 const aimBtn = $("aimBtn"), exitScopeBtn = $("exitScopeBtn");
 
 /* ---------- الثوابت والحالة ---------- */
-const ZOOMS = [1, 2, 4, 8];
+let ZOOMS = [1, 2, 4, 8];
 let ROUND_TIME = 60, hostRoundTime = 60, soloTime = 60;
+let playerName = localStorage.getItem("falconName") || "";
+let weapon = localStorage.getItem("falconWeapon") || "standard";
 const RANKS = [["برونزي",0],["فضي",1000],["ذهبي",3000],["بلاتيني",7000],["ألماسي",15000],["قاهر",31000],["ملك",63000],["حاكم",127000]];
 function loadStats(){ try{ return JSON.parse(localStorage.getItem("falconStats")||"{}"); }catch(e){ return {}; } }
 function saveStats(st){ try{ localStorage.setItem("falconStats", JSON.stringify(st)); }catch(e){} }
@@ -395,7 +408,7 @@ function spotSoldier(spot) {
   };
 }
 function sendPresence() {
-  if (mode !== "solo") sendNet({ type: "presence", team: myTeam, spot: mySpot, hidden: myHidden, alive: !eliminated, heading, pitch, rank: myRank((loadStats().points||0)), lives: myLives, cam: cameraMode, devHeading: deviceHeading });
+  if (mode !== "solo") sendNet({ type: "presence", team: myTeam, spot: mySpot, hidden: myHidden, alive: !eliminated, heading, pitch, rank: myRank((loadStats().points||0)), lives: myLives, name: playerName, cam: cameraMode, devHeading: deviceHeading });
 }
 function drawRemotePlayers(now) {
   for (const id in remotePlayers) {
@@ -405,7 +418,8 @@ function drawRemotePlayers(now) {
     const pr = project(fake);
     if (pr.x < -120 || pr.x > W + 120) continue;
     drawSoldier(pr.x, pr.groundY, pr.h * 1.5, 1, 1, fake.pattern, 0);
-    // بدون أي علامات: اللاعب بيبين بشخصه بس
+    if (pl.name) { ctx.fillStyle = "rgba(255,255,255,0.92)"; ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center"; ctx.fillText(pl.name, pr.x, pr.groundY - pr.h * 1.62); }
   }
 }
 function teamTotal(team) {
@@ -1427,7 +1441,7 @@ function reload() {
   setTimeout(() => {
     ammo = MAG_SIZE; reloading = false; fireBtn.disabled = false;
     updateHud();
-  }, 1400);
+  }, weapon === "fast" ? 600 : 1400);
 }
 
 /* ---------- التحكم باللمس: سحب بنفس الاتجاه، دوران 360 ---------- */
@@ -1476,7 +1490,7 @@ function startRound(seed, waiting, opts) {
     myTeam = opts.team || myTeam;
     teamSize = opts.sizes || teamSize;
     targetSoldiers = 25;
-  } else if (mode === "solo") { targetSoldiers = soloTime >= 300 ? 40 : soloTime >= 180 ? 30 : soloTime >= 120 ? 22 : 15; }
+  } else if (mode === "solo") { targetSoldiers = window.__daily ? 20 : soloTime >= 300 ? 40 : soloTime >= 180 ? 30 : soloTime >= 120 ? 22 : 15; window.__daily = false; }
   oppRematch = false; myRematch = false;
   clearTimeout(finishWaitTimer);
   timeLeft = ROUND_TIME;
@@ -1687,7 +1701,7 @@ function renderLobbyList(){
   box.innerHTML="<p class='note'>اللاعبين بالغرفة (اكبس ✖ لإزالة لاعب):</p>";
   lobbyPlayers.forEach((pl,i)=>{
     const row=document.createElement("div");
-    row.innerHTML="<span>لاعب "+(i+2)+" — فريق "+(pl.team==="A"?"الأحمر":"الأزرق")+" — "+(pl.rank||"برونزي")+"</span> ";
+    row.innerHTML="<span>"+(pl.name||("لاعب "+(i+2)))+" — فريق "+(pl.team==="A"?"الأحمر":"الأزرق")+" — "+(pl.rank||"برونزي")+"</span> ";
     const kb=document.createElement("button"); kb.textContent="✖ إزالة"; kb.className="btn-ghost";
     kb.addEventListener("click",()=>{
       sendNet({type:"kick", target:pl.id});
@@ -1780,21 +1794,21 @@ function handleNetMsg(msg) {
     if (mode === "host" && waitingFriend) {
       if (!lobbyPlayers.some(pl => pl.id === msg.from) && lobbyPlayers.length < 29) {
         const team = lobbyPlayers.length % 2 === 0 ? "B" : "A";
-        lobbyPlayers.push({ id: msg.from, team, rank: msg.rank });
+        lobbyPlayers.push({ id: msg.from, team, rank: msg.rank, name: msg.name });
         netStatus("دخل لاعب! صاروا " + (lobbyPlayers.length + 1) + " لاعبين (لحد 30). استنى الكل وبعدين اكبس «ابدأ المعركة»."); renderLobbyList();
         $("startBattleBtn").style.display = "block";
       }
       sendNet({ type: "lobby", players: lobbyPlayers });
     }
   } else if (msg.type === "presence") {
-    remotePlayers[msg.from] = { team: msg.team, spot: msg.spot, hidden: msg.hidden, alive: msg.alive, heading: msg.heading, pitch: msg.pitch, rank: msg.rank, lives: msg.lives };
+    remotePlayers[msg.from] = { team: msg.team, spot: msg.spot, hidden: msg.hidden, alive: msg.alive, heading: msg.heading, pitch: msg.pitch, rank: msg.rank, lives: msg.lives, name: msg.name };
     if (msg.team) playerTeam[msg.from] = msg.team;
   } else if (msg.type === "eliminated") {
     if (remotePlayers[msg.target]) remotePlayers[msg.target].alive = false;
     if (msg.target === myNetId && !eliminated) {
       myLives--;
       if (myLives > 0) {
-        toast("انقنصت! ضل عندك " + myLives + " أرواح ❤️❤️ اختبئ وغيّر مكانك");
+        toast("انقنصت! ضل عندك " + myLives + " أرواح ❤️❤️ اختبئ وغيّر مكانك"); if (navigator.vibrate) navigator.vibrate([120,60,180]); damageFlashUntil = performance.now()/1000 + 0.6;
         myHidden = true; $("hideBtn").textContent = "👀 اطلع من الاختباء";
         sendPresence(); return;
       }
@@ -1941,11 +1955,11 @@ async function joinGame(code) {
   connectRoom(() => {
     friendArrived();
     netStatus("وصلت الغرفة ✅ بنستنى صديقك يبدأ المعركة…");
-    sendNet({ type: "ready", rank: myRank((loadStats().points||0)) });
+    sendNet({ type: "ready", rank: myRank((loadStats().points||0)), name: playerName });
     clearInterval(readyTimer);
     readyTimer = setInterval(() => {
       if (state === "playing") { clearInterval(readyTimer); return; }
-      sendNet({ type: "ready", rank: myRank((loadStats().points||0)) });
+      sendNet({ type: "ready", rank: myRank((loadStats().points||0)), name: playerName });
     }, 2000);
   });
 }
@@ -2049,9 +2063,9 @@ $("localJoinBtn").addEventListener("click", async () => {
   netStatus("بنتصل بسيرفر صاحبك المحلي… تأكد إنك متصل بنقطة اتصاله.");
   connectRoom(() => {
     netStatus("وصلنا للسيرفر ✅ بنبدأ المعركة…");
-    sendNet({ type: "ready", rank: myRank((loadStats().points||0)) });
+    sendNet({ type: "ready", rank: myRank((loadStats().points||0)), name: playerName });
     clearInterval(readyTimer);
-    readyTimer = setInterval(() => { if (waitingFriend) sendNet({ type: "ready", rank: myRank((loadStats().points||0)) }); }, 2000);
+    readyTimer = setInterval(() => { if (waitingFriend) sendNet({ type: "ready", rank: myRank((loadStats().points||0)), name: playerName }); }, 2000);
   });
 });
 $("joinBtn").addEventListener("click", () => {
@@ -2153,6 +2167,72 @@ $("refreshRoomsBtn").addEventListener("click",refreshRooms);
 window.addEventListener("deviceorientation", e=>{
   if (typeof e.alpha === "number") deviceHeading = 360 - e.alpha;
 });
+$("playerName").value = playerName;
+$("playerName").addEventListener("change", e=>{
+  playerName = e.target.value.trim().slice(0,16);
+  localStorage.setItem("falconName", playerName);
+  toast(playerName ? "اسمك صار: " + playerName : "اكتب اسمك عشان يبين للاعبين");
+});
+function applyWeapon(){
+  ZOOMS = weapon === "scope" ? [1,2,4,8,12] : [1,2,4,8];
+  document.querySelectorAll(".weaponBtn").forEach(b=>b.style.outline=b.dataset.w===weapon?"2px solid #e8c15a":"none");
+}
+document.querySelectorAll(".weaponBtn").forEach(b=>b.addEventListener("click",()=>{
+  const need = b.dataset.w==="fast" ? 1000 : b.dataset.w==="scope" ? 3000 : 0;
+  const pts = loadStats().points || 0;
+  if (pts < need) { toast("هاد السلاح بيفتح عند " + need + " نقطة، نقاطك هلا " + pts + " 🔒"); return; }
+  weapon = b.dataset.w; localStorage.setItem("falconWeapon", weapon); applyWeapon();
+  toast("سلاحك: " + b.textContent.trim());
+}));
+applyWeapon();
+$("quickBtn").addEventListener("click", async ()=>{
+  toast("بندوّر على أقرب غرفة مفتوحة ⚡");
+  try{
+    const rooms = await (await fetch(RELAY + "/rooms")).json();
+    if (rooms.length) { location.href = inviteLink(rooms[0].code); return; }
+  }catch(e){}
+  toast("ما في غرف مفتوحة، أنشئنا لك غرفة وبتظهر للكل 🌐");
+  hostGame();
+});
+$("dailyBtn").addEventListener("click", async ()=>{
+  mode = "solo"; ROUND_TIME = 90; soloTime = 120; window.__daily = true;
+  await ensureCamera();
+  const d = new Date();
+  const seed = d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate();
+  startRound(seed);
+  toast("التحدي اليومي 📅 20 جندي بدقيقة ونصف، نفس التحدي لكل اللاعبين اليوم");
+});
+function updateBackBtn(){
+  $("backBtn").style.display = state === "menu" && $("tab-play").style.display !== "none" ? "none" : "block";
+}
+setInterval(updateBackBtn, 600);
+$("backBtn").addEventListener("click", ()=>{
+  if (state === "playing" && !waitingFriend) {
+    if (!confirm("إنت بنص المعركة، تطلع وتخسرها؟")) return;
+    leaveRoom(); return;
+  }
+  if (state === "playing" && waitingFriend) {
+    if (!confirm("تطلع من الغرفة؟")) return;
+    leaveRoom(); return;
+  }
+  document.querySelector('.tabBtn[data-tab="play"]').click();
+});
+function drawMinimap(){
+  const mm = $("minimap");
+  if (mode === "solo" || state !== "playing") { mm.style.display = "none"; return; }
+  mm.style.display = "block";
+  const c = mm.getContext("2d");
+  c.clearRect(0,0,92,92);
+  for (let i=0;i<30;i++){
+    const a = (i*12 + ((i*37)%5)) * Math.PI/180;
+    c.fillStyle = i<15 ? "#c05545" : "#4a6fa5";
+    c.fillRect(46 + Math.sin(a)*38 - 3, 46 - Math.cos(a)*38 - 3, 6, 6);
+  }
+  const ma = spotBearing(mySpot) * Math.PI/180;
+  c.fillStyle = "#fff"; c.beginPath();
+  c.arc(46 + Math.sin(ma)*38, 46 - Math.cos(ma)*38, 4, 0, Math.PI*2); c.fill();
+}
+setInterval(drawMinimap, 500);
 window.__falconTest = {
   wrapAngle, angleDiff, setZoom, startRound, fire, finishLocal,
   enemyFire, enterRoom, leaveRoom,

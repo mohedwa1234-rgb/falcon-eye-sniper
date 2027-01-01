@@ -228,6 +228,7 @@
   </div>
 </div>
 
+<button id="langBtn" style="position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;z-index:30;padding:10px 14px;border-radius:999px;border:1px solid #555;background:rgba(20,26,18,.85);color:#fff;font-size:14px">EN</button>
 <button id="backBtn" style="position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:30;width:46px;height:46px;border-radius:50%;border:1px solid #555;background:rgba(20,26,18,.85);color:#fff;font-size:22px;display:none">➡️</button>
 <canvas id="minimap" width="92" height="92" style="position:fixed;bottom:12px;right:12px;z-index:8;display:none;border-radius:50%;background:rgba(15,20,14,.72);border:1px solid #556"></canvas>
 <div class="screen" id="startScreen">
@@ -293,7 +294,7 @@
         style="flex:1;padding:12px;border-radius:12px;border:1px solid #555;background:#1a211a;color:#fff;font-size:16px;text-align:center">
       <button class="btn-duel" id="localJoinBtn" style="flex:1">📶 الخطوة 2: ادخل برقم السيرفر</button>
     </div>
-    <p class="note" style="font-weight:bold">إصدار اللعبة: 1.13</p>
+    <p class="note" style="font-weight:bold">إصدار اللعبة: 1.14</p>
     <p class="note">الكاميرا اختيارية وتُستخدم كخلفية فقط على جهازك، ولا تُحفظ أو تُرسل أي صورة.</p>
     </div>
   </div>
@@ -2233,6 +2234,66 @@ function drawMinimap(){
   c.arc(46 + Math.sin(ma)*38, 46 - Math.cos(ma)*38, 4, 0, Math.PI*2); c.fill();
 }
 setInterval(drawMinimap, 500);
+const I18N = {
+"عين الصقر — قنّاص المسافة":"Falcon Eye — Distance Sniper","عين الصقر":"Falcon Eye",
+"قنّاص المسافة — بدون مؤشر اتجاه":"Distance Sniper — no direction indicator",
+"جنود أصبتها":"Soldiers hit","إصابات خصمك":"Opponent hits","❤️ دمك":"❤️ Health","الوقت":"Time","النقاط":"Score","الذخيرة":"Ammo",
+"⏳ بانتظار صديقك… زر الإطلاق معلّق لحد ما يدخل":"⏳ Waiting for your friend… fire is locked until they join",
+"⏱️ وقت اللعبة (إنت بتحدده)":"⏱️ Round time (you set it)","دقيقة":"1 min","دقيقتين":"2 min","3 دقائق":"3 min","5 دقائق":"5 min",
+"⚔️ ابدأ المعركة":"⚔️ Start battle","رابط دعوة صديقك":"Invite link for your friend","📤 مشاركة الرابط":"📤 Share link","📋 نسخ الرابط":"📋 Copy link",
+"🎯 تصويب":"🎯 Aim","بدون سكوب":"No scope","😮‍💨 احبس نفسك":"😮‍💨 Hold breath","اضغط مطوّلاً":"Hold","🙈 اختباء":"🙈 Hide",
+"👀 تنقّل بين زملائك":"👀 Spectate teammates","إطلاق":"FIRE","نار":"","🔄 تعبئة":"🔄 Reload","5 طلقات":"5 rounds",
+"🎮 اللعب":"🎮 Play","🌐 الغرف":"🌐 Rooms","📖 تعليمات":"📖 How to play","🏆 إحصائياتي":"🏆 My stats",
+"غرف الإنترنت المفتوحة هلا (بدون كلمة مرور، لحد 30 لاعب):":"Open internet rooms now (no password, up to 30 players):",
+"بنحمّل الغرف…":"Loading rooms…","🔄 حدّث الغرف":"🔄 Refresh rooms","📷 الكاميرا: مطفأة":"📷 Camera: off",
+"وقت المفرد:":"Solo time:","🎯 العب مفرد":"🎯 Play solo","⚡ مباراة سريعة — ادخل أقرب غرفة":"⚡ Quick match — join nearest room",
+"📅 التحدي اليومي — 20 جندي بدقيقة ونصف":"📅 Daily challenge — 20 soldiers in 90 seconds",
+"قناص عادي":"Standard rifle","تعبئة سريعة 🔓1000":"Fast reload 🔓1000","سكوب 12x 🔓3000":"12x scope 🔓3000",
+"📷 قناص أرض واقع — غرفة محلية بدون نت":"📷 Real-ground sniper — local room, no internet",
+"⚔️ دعوة صديق — واحد ضد واحد":"⚔️ Invite a friend — 1v1","⚔️ انضم لغرفة صديقك":"⚔️ Join a friend's room",
+"📶 الخطوة 1: أنشئ سيرفر محلي (بدون نت)":"📶 Step 1: Create local server (no internet)",
+"📶 الخطوة 2: ادخل برقم السيرفر":"📶 Step 2: Join with server number",
+"إصدار اللعبة: 1.14":"Game version: 1.14",
+"الكاميرا اختيارية وتُستخدم كخلفية فقط على جهازك، ولا تُحفظ أو تُرسل أي صورة.":"Camera is optional, used only as background on your device. No photo is saved or sent.",
+"15 جندياً صغيراً وبعيداً":"15 small distant soldiers"," حولك بكل الاتجاهات ":" around you in every direction ",
+" وبدون مؤشر اتجاه — دوّر عليهم بنفسك، وبالسكوب بس بيطلعلك ":" with no direction indicator — find them yourself; only in scope a ",
+"سهم صغير":"small arrow"," يدلك على أقرب جندي.":" points to the nearest soldier.",
+"يتحركون باستمرار":"move constantly"," بين التلال والأسطح والأبراج والسواتر، وينحنون ويختبئون ثم يظهرون.":" between hills, roofs, towers and cover, ducking and hiding then reappearing.",
+"تصويب":"Aim"," للدخول بالسكوب (2x ‏/ 4x ‏/ 8x)، وزر ":" to enter scope (2x / 4x / 8x), and the ",
+" فوقه لفك التصويب.":" button above it exits scope.","احبس نفسك":"Hold breath"," مطوّلاً لتثبيت التصويب لحظة الإطلاق.":" to steady your aim when firing.",
+"60 ثانية":"60 seconds",": اصطد الـ15 كلهم قبل ما يخلص الوقت، وإلا جندي باقٍ بيطلق عليك بمقذوف ":": hit all 15 before time runs out, or a remaining soldier fires a ",
+"عيار .45":".45 caliber"," بحركة بطيئة!":" bullet at you in slow motion!",
+"بيطلقوا النار عليك":"shoot back at you"," أثناء اللعب ودمك بينقص، وإذا خلص دمك بتخسر فوراً.":" during play and your health drops; at zero you lose instantly.",
+"واحد ضد واحد:":"1v1:"," ادعُ صديقك برابط، وكل واحد يقنص جنود الثاني، والأكثر إصابة بيفوز.":" invite a friend by link; most soldier hits wins.",
+"الفرق:":"Teams:"," مباني نصفها أحمر ونصفها أزرق متقابلين، اختر مبنى ثم شباك، ولكل لاعب ":" half the buildings red, half blue, facing each other. Pick a building then a window. Each player has ",
+"3 أرواح":"3 lives","غرف الإنترنت:":"Internet rooms:"," بدون كلمة مرور، لحد 30 لاعب، وبتشوفها بتبويب الغرف.":" no password, up to 30 players, listed in the Rooms tab.",
+"وضع القناص بالكاميرا:":"Camera sniper mode:"," اقنصوا بعض على أرض الواقع ووجّه تلفونك على خصمك.":" snipe each other in real life by pointing your phone at your opponent.",
+"✋ اضغط مطوّلاً على أي زر وحرّكه وين ما بدك، ومكانه بينحفظ.":"✋ Long-press any button to move it anywhere; its place is saved."
+};
+let lang = localStorage.getItem("falconLang") || "ar";
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  $("langBtn").textContent = lang === "ar" ? "EN" : "عربي";
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(n=>{
+    if (!n.__ar) n.__ar = n.textContent;
+    const key = n.__ar.trim();
+    n.textContent = lang === "en" && I18N[key] !== undefined ? n.__ar.replace(key, I18N[key]) : n.__ar;
+  });
+  document.querySelectorAll("[placeholder]").forEach(el=>{
+    if (!el.__arPh) el.__arPh = el.placeholder;
+    const ph = {"اسمك باللعبة":"Your in-game name","اكتب رقم السيرفر هنا":"Type the server number here"};
+    el.placeholder = lang === "en" && ph[el.__arPh] ? ph[el.__arPh] : el.__arPh;
+  });
+}
+$("langBtn").addEventListener("click", ()=>{
+  lang = lang === "ar" ? "en" : "ar";
+  localStorage.setItem("falconLang", lang);
+  applyLang();
+});
+applyLang();
 window.__falconTest = {
   wrapAngle, angleDiff, setZoom, startRound, fire, finishLocal,
   enemyFire, enterRoom, leaveRoom,
